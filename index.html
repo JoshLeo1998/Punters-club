@@ -412,11 +412,18 @@ function drawChart(){
   if(chart) chart.destroy();
   const ctx=document.getElementById("chart");
   if(chartMode==="bars"){
+    // shade intensity by magnitude: biggest profit = deepest green, biggest loss = deepest red
+    const maxAbs=Math.max(...standings.map(p=>Math.abs(p.profit)))||1;
+    const shade=(v,alpha)=>{
+      const t=.2+.8*(Math.abs(v)/maxAbs); // .2 floor so small values stay visible
+      return v>=0?`rgba(46,${Math.round(120+95*t)},${Math.round(50+40*t)},${alpha*t})`
+                 :`rgba(${Math.round(150+105*t)},${Math.round(90-40*t)},${Math.round(85-30*t)},${alpha*t})`;
+    };
     chart=new Chart(ctx,{
       type:"bar",
       data:{labels:standings.map(p=>p.punter),
         datasets:[{data:standings.map(p=>p.profit),
-          backgroundColor:standings.map(p=>p.profit>=0?"rgba(63,185,80,.75)":"rgba(248,81,73,.75)"),
+          backgroundColor:standings.map(p=>shade(p.profit,.95)),
           borderColor:standings.map(p=>p.profit>=0?"#3fb950":"#f85149"),
           borderWidth:1,borderRadius:5}]},
       options:{indexAxis:"y",responsive:true,maintainAspectRatio:false,
