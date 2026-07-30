@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>The Soldiers — PC 5</title>
+<title>The Soldiers</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <style>
   :root{
@@ -55,6 +55,15 @@
   .toggle{display:flex;border:1px solid var(--border);border-radius:8px;overflow:hidden}
   .toggle button{background:var(--card2);color:var(--muted);border:none;padding:5px 14px;cursor:pointer;font-size:.8rem}
   .toggle button.on{background:var(--gold);color:#1a1a1a;font-weight:700}
+  .jk-toggle{background:none;border:none;color:var(--accent);cursor:pointer;font-size:.75rem;padding:0;text-decoration:underline}
+  #matchup{background:linear-gradient(135deg,var(--card),var(--card2));border:1px solid var(--gold);border-radius:10px;padding:14px 16px;margin-bottom:16px;text-align:center}
+  #matchup .mu-wk{color:var(--gold);font-size:.72rem;text-transform:uppercase;letter-spacing:.12em;margin-bottom:8px}
+  #matchup .mu-row{display:flex;align-items:center;justify-content:center;gap:18px;flex-wrap:wrap}
+  #matchup .mu-p{min-width:110px}
+  #matchup .mu-name{font-size:1.25rem;font-weight:700}
+  #matchup .mu-team{color:var(--muted);font-size:.75rem;margin-top:2px}
+  #matchup .mu-prof{font-size:.85rem;margin-top:2px}
+  #matchup .mu-vs{color:var(--gold);font-size:1.1rem;font-weight:700}
   select{background:var(--card2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:4px 8px;font-size:.85rem;margin-bottom:10px}
   .chartwrap{position:relative;height:320px}
   footer{color:var(--muted);font-size:.75rem;text-align:center;padding:10px 0 30px}
@@ -67,7 +76,7 @@
 </head>
 <body>
 <header>
-  <h1>🏇 The Soldiers <span class="yr">PC 5</span></h1>
+  <h1>🏇 The Soldiers</h1>
   <div>
     <span id="status">Loading…</span>
     <button id="refresh" onclick="load()">Refresh</button>
@@ -75,6 +84,8 @@
 </header>
 
 <div id="error"></div>
+
+<div id="matchup" style="display:none"></div>
 
 <div class="cards">
   <div class="card"><div class="lbl">Club Profit/Loss</div><div class="val" id="c-pnl">–</div></div>
@@ -115,7 +126,7 @@
   <h2>Mini Games</h2>
   <table id="t-mini" style="margin-bottom:16px"><thead><tr><th>Game</th><th>Winner</th><th>Team</th><th class="num">Profit</th></tr></thead><tbody></tbody></table>
   <div class="matrixwrap"><table class="matrix" id="jokers"></table></div>
-  <div class="mg-hint">Net result per joker round · 👑 = round winner · tap a cell for stake &amp; profit detail</div>
+  <div class="mg-hint" id="jk-hint"></div>
 </section>
 
 <section id="s-bday">
@@ -278,6 +289,18 @@ function render(g){
         pnl=parsePnl(g), bday=parseBirthday(g), mini=parseMiniWinners(g), jokers=parseJokers(g);
   betsCache=bets;
 
+  // this week's matchup: punters on the highest week that has names entered
+  const mu=document.getElementById("matchup");
+  const lastWk=Math.max(...bets.map(b=>typeof b.week==="number"?b.week:-1));
+  const pair=bets.filter(b=>b.week===lastWk);
+  if(pair.length){
+    const info=p=>ind.find(x=>x.punter===p)||{};
+    mu.style.display="";
+    mu.innerHTML=`<div class="mu-wk">This Week · Week ${lastWk}</div><div class="mu-row">`+
+      pair.map(b=>{const i=info(b.punter);return `<div class="mu-p"><div class="mu-name">${b.punter}</div><div class="mu-team">${i.team||""}</div><div class="mu-prof ${cls(i.profit)}">${i.profit==null?"":money(i.profit)}</div></div>`;})
+      .join(`<div class="mu-vs">VS</div>`)+`</div>`;
+  } else mu.style.display="none";
+
   // cards
   const pnlEl=document.getElementById("c-pnl");
   pnlEl.textContent=money(pnl); pnlEl.className="val "+cls(pnl);
@@ -315,28 +338,8 @@ function render(g){
   document.querySelector("#t-mini tbody").innerHTML=mini.map(m=>
     `<tr><td>${m.game}</td><td><strong>${m.winner||"—"}</strong></td><td style="color:var(--muted)">${m.team||""}</td><td class="num ${cls(m.profit)}">${m.profit===null?"":money(m.profit)}</td></tr>`).join("");
   // joker results matrix: punters x jokers, cells = net
-  const cellMap={}, totals={}, colMax={};
-  jokers.forEach(j=>{
-    const ni=j.cols.length-1;
-    j.rows.forEach(rw=>{
-      const net=rw.vals[ni];
-      (cellMap[rw.name]=cellMap[rw.name]||{})[j.label]={net,
-        tip:j.cols.map((h,i)=>h+": "+money(rw.vals[i])).join("  ·  ")};
-      totals[rw.name]=(totals[rw.name]||0)+(net||0);
-      if(net!==null&&(colMax[j.label]===undefined||net>colMax[j.label])) colMax[j.label]=net;
-    });
-  });
-  const short=l=>l.replace(/^Joker\s*/i,"J").replace(/\s*\((\d+)\)$/,"·$1");
-  const m0=v=>v===null?"—":(v>0?"+$":v<0?"-$":"$")+Math.abs(Math.round(v));
-  const names=Object.keys(cellMap).sort((a,b)=>(totals[b]??-1e9)-(totals[a]??-1e9));
-  document.getElementById("jokers").innerHTML=
-    `<thead><tr><th class="sticky">Punter</th>${jokers.map(j=>`<th title="${j.label}">${short(j.label)}</th>`).join("")}<th>Total</th></tr></thead><tbody>`+
-    names.map(n=>`<tr><td class="name">${n}</td>${jokers.map(j=>{
-      const c=(cellMap[n]||{})[j.label];
-      if(!c||c.net===null) return `<td class="z">—</td>`;
-      const win=c.net>0&&c.net===colMax[j.label];
-      return `<td class="${c.net>0?"p":c.net<0?"n":"z"}" title="${c.tip}">${win?"👑 ":""}${m0(c.net)}</td>`;
-    }).join("")}<td class="tot ${cls(totals[n])}">${m0(totals[n])}</td></tr>`).join("")+"</tbody>";
+  jokerBlocks=jokers;
+  renderJokers();
 
   // birthday
   document.querySelector("#t-bday tbody").innerHTML=bday.map(b=>
@@ -357,6 +360,41 @@ function render(g){
   });
   chartData={punters,byP,standings:sorted};
   drawChart();
+}
+let jokerBlocks=[], showAllJokers=false;
+const RECENT_JOKERS=6;
+function toggleJokers(){ showAllJokers=!showAllJokers; renderJokers(); }
+function renderJokers(){
+  const jokers=jokerBlocks;
+  const cellMap={}, totals={}, colMax={};
+  jokers.forEach(j=>{
+    const ni=j.cols.length-1;
+    j.rows.forEach(rw=>{
+      const net=rw.vals[ni];
+      (cellMap[rw.name]=cellMap[rw.name]||{})[j.label]={net,
+        tip:j.cols.map((h,i)=>h+": "+money(rw.vals[i])).join("  ·  ")};
+      totals[rw.name]=(totals[rw.name]||0)+(net||0);
+      if(net!==null&&(colMax[j.label]===undefined||net>colMax[j.label])) colMax[j.label]=net;
+    });
+  });
+  const trimmed=!showAllJokers&&jokers.length>RECENT_JOKERS+1;
+  const shown=trimmed?jokers.slice(-RECENT_JOKERS):jokers;
+  const short=l=>l.replace(/^Joker\s*/i,"J").replace(/\s*\((\d+)\)$/,"·$1");
+  const m0=v=>v===null?"—":(v>0?"+$":v<0?"-$":"$")+Math.abs(Math.round(v));
+  const names=Object.keys(cellMap).sort((a,b)=>(totals[b]??-1e9)-(totals[a]??-1e9));
+  document.getElementById("jokers").innerHTML=
+    `<thead><tr><th class="sticky">Punter</th>${shown.map(j=>`<th title="${j.label}">${short(j.label)}</th>`).join("")}<th>Total</th></tr></thead><tbody>`+
+    names.map(n=>`<tr><td class="name">${n}</td>${shown.map(j=>{
+      const c=(cellMap[n]||{})[j.label];
+      if(!c||c.net===null) return `<td class="z">—</td>`;
+      const win=c.net>0&&c.net===colMax[j.label];
+      return `<td class="${c.net>0?"p":c.net<0?"n":"z"}" title="${c.tip}">${win?"👑 ":""}${m0(c.net)}</td>`;
+    }).join("")}<td class="tot ${cls(totals[n])}">${m0(totals[n])}</td></tr>`).join("")+"</tbody>";
+  const btn=jokers.length>RECENT_JOKERS+1
+    ?` <button class="jk-toggle" onclick="toggleJokers()">${showAllJokers?"Show recent only":"Show all "+jokers.length+" rounds"}</button>`:"";
+  document.getElementById("jk-hint").innerHTML=
+    (trimmed?`Showing last ${RECENT_JOKERS} rounds (Total covers all ${jokers.length}) · `:"")+
+    "Net per joker round · 👑 = round winner · tap a cell for stake &amp; profit detail"+btn;
 }
 let chartData=null, chartMode="bars";
 function setMode(m){
