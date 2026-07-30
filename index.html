@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>PC 5 — Punters Club</title>
+<title>The Soldiers — PC 5</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <style>
   :root{
@@ -40,10 +40,21 @@
   .teambox .tn{font-weight:700;margin-bottom:4px}
   .teambox .tp{font-size:1.3rem;font-weight:700}
   .teambox .tr{color:var(--muted);font-size:.75rem;margin-top:4px}
-  .jokers{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
-  .joker{background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:10px}
-  .joker h3{font-size:.85rem;color:var(--accent);margin-bottom:6px}
-  .joker table{font-size:.8rem}
+  .matrixwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  table.matrix{border-collapse:separate;border-spacing:3px;font-size:.82rem;width:100%}
+  .matrix th{border-bottom:none;text-align:center;white-space:nowrap;padding:6px}
+  .matrix th:first-child{text-align:left}
+  .matrix td{border-bottom:none;border-radius:6px;text-align:center;padding:8px 6px;background:var(--card2);white-space:nowrap;font-variant-numeric:tabular-nums}
+  .matrix td.name{text-align:left;font-weight:600;background:transparent;position:sticky;left:0;background:var(--card)}
+  .matrix th.sticky{position:sticky;left:0;background:var(--card)}
+  .matrix td.p{background:rgba(63,185,80,.16);color:var(--green)}
+  .matrix td.n{background:rgba(248,81,73,.13);color:var(--red)}
+  .matrix td.z{color:var(--muted)}
+  .matrix td.tot{font-weight:700;background:var(--card2);border:1px solid var(--border)}
+  .mg-hint{color:var(--muted);font-size:.75rem;margin-top:8px}
+  .toggle{display:flex;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+  .toggle button{background:var(--card2);color:var(--muted);border:none;padding:5px 14px;cursor:pointer;font-size:.8rem}
+  .toggle button.on{background:var(--gold);color:#1a1a1a;font-weight:700}
   select{background:var(--card2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:4px 8px;font-size:.85rem;margin-bottom:10px}
   .chartwrap{position:relative;height:320px}
   footer{color:var(--muted);font-size:.75rem;text-align:center;padding:10px 0 30px}
@@ -56,7 +67,7 @@
 </head>
 <body>
 <header>
-  <h1>🏇 Punters Club <span class="yr">PC 5</span></h1>
+  <h1>🏇 The Soldiers <span class="yr">PC 5</span></h1>
   <div>
     <span id="status">Loading…</span>
     <button id="refresh" onclick="load()">Refresh</button>
@@ -73,8 +84,15 @@
 </div>
 
 <section>
-  <h2>Profit Race</h2>
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px">
+    <h2 style="margin-bottom:0">Profits</h2>
+    <div class="toggle">
+      <button id="m-bars" class="on" onclick="setMode('bars')">Standings</button>
+      <button id="m-race" onclick="setMode('race')">Season race</button>
+    </div>
+  </div>
   <div class="chartwrap"><canvas id="chart"></canvas></div>
+  <div class="mg-hint" id="chart-hint">Current profit per punter (incl. jokers &amp; mini games)</div>
 </section>
 
 <section>
@@ -95,8 +113,9 @@
 
 <section id="s-minigames">
   <h2>Mini Games</h2>
-  <table id="t-mini" style="margin-bottom:14px"><thead><tr><th>Game</th><th>Winner</th><th>Team</th><th class="num">Profit</th></tr></thead><tbody></tbody></table>
-  <div class="jokers" id="jokers"></div>
+  <table id="t-mini" style="margin-bottom:16px"><thead><tr><th>Game</th><th>Winner</th><th>Team</th><th class="num">Profit</th></tr></thead><tbody></tbody></table>
+  <div class="matrixwrap"><table class="matrix" id="jokers"></table></div>
+  <div class="mg-hint">Net result per joker round · 👑 = round winner · tap a cell for stake &amp; profit detail</div>
 </section>
 
 <section id="s-bday">
@@ -295,11 +314,29 @@ function render(g){
   // mini games
   document.querySelector("#t-mini tbody").innerHTML=mini.map(m=>
     `<tr><td>${m.game}</td><td><strong>${m.winner||"—"}</strong></td><td style="color:var(--muted)">${m.team||""}</td><td class="num ${cls(m.profit)}">${m.profit===null?"":money(m.profit)}</td></tr>`).join("");
-  document.getElementById("jokers").innerHTML=jokers.map(j=>{
-    const rows=[...j.rows].sort((a,b)=>(b.vals[b.vals.length-1]??-1e9)-(a.vals[a.vals.length-1]??-1e9));
-    return `<div class="joker"><h3>${j.label}</h3><table><thead><tr><th>Punter</th>${j.cols.map(h=>`<th class="num">${h}</th>`).join("")}</tr></thead><tbody>${
-      rows.map(rw=>`<tr><td>${rw.name}</td>${rw.vals.map((v,i)=>`<td class="num ${i===rw.vals.length-1?cls(v):""}">${money(v)}</td>`).join("")}</tr>`).join("")
-    }</tbody></table></div>`;}).join("");
+  // joker results matrix: punters x jokers, cells = net
+  const cellMap={}, totals={}, colMax={};
+  jokers.forEach(j=>{
+    const ni=j.cols.length-1;
+    j.rows.forEach(rw=>{
+      const net=rw.vals[ni];
+      (cellMap[rw.name]=cellMap[rw.name]||{})[j.label]={net,
+        tip:j.cols.map((h,i)=>h+": "+money(rw.vals[i])).join("  ·  ")};
+      totals[rw.name]=(totals[rw.name]||0)+(net||0);
+      if(net!==null&&(colMax[j.label]===undefined||net>colMax[j.label])) colMax[j.label]=net;
+    });
+  });
+  const short=l=>l.replace(/^Joker\s*/i,"J").replace(/\s*\((\d+)\)$/,"·$1");
+  const m0=v=>v===null?"—":(v>0?"+$":v<0?"-$":"$")+Math.abs(Math.round(v));
+  const names=Object.keys(cellMap).sort((a,b)=>(totals[b]??-1e9)-(totals[a]??-1e9));
+  document.getElementById("jokers").innerHTML=
+    `<thead><tr><th class="sticky">Punter</th>${jokers.map(j=>`<th title="${j.label}">${short(j.label)}</th>`).join("")}<th>Total</th></tr></thead><tbody>`+
+    names.map(n=>`<tr><td class="name">${n}</td>${jokers.map(j=>{
+      const c=(cellMap[n]||{})[j.label];
+      if(!c||c.net===null) return `<td class="z">—</td>`;
+      const win=c.net>0&&c.net===colMax[j.label];
+      return `<td class="${c.net>0?"p":c.net<0?"n":"z"}" title="${c.tip}">${win?"👑 ":""}${m0(c.net)}</td>`;
+    }).join("")}<td class="tot ${cls(totals[n])}">${m0(totals[n])}</td></tr>`).join("")+"</tbody>";
 
   // birthday
   document.querySelector("#t-bday tbody").innerHTML=bday.map(b=>
@@ -307,7 +344,7 @@ function render(g){
   document.getElementById("s-bday").style.display=bday.length?"":"none";
   document.getElementById("s-minigames").style.display=(mini.length||jokers.length)?"":"none";
 
-  // chart
+  // chart data (both modes)
   const byP={};
   punters.forEach(p=>byP[p]=[]);
   const weeks=[...all].sort((a,b)=>a-b);
@@ -318,20 +355,56 @@ function render(g){
       if(b&&b.ret!==null){ cum+=b.ret; byP[p].push({x:w,y:+cum.toFixed(2)}); }
     });
   });
+  chartData={punters,byP,standings:sorted};
+  drawChart();
+}
+let chartData=null, chartMode="bars";
+function setMode(m){
+  chartMode=m;
+  document.getElementById("m-bars").className=m==="bars"?"on":"";
+  document.getElementById("m-race").className=m==="race"?"on":"";
+  document.getElementById("chart-hint").textContent=m==="bars"
+    ?"Current profit per punter (incl. jokers & mini games)"
+    :"Cumulative weekly bet returns — tap a name in the legend to hide/show a punter";
+  drawChart();
+}
+function drawChart(){
+  if(!chartData) return;
+  const {punters,byP,standings}=chartData;
   if(chart) chart.destroy();
-  chart=new Chart(document.getElementById("chart"),{
-    type:"line",
-    data:{datasets:punters.map((p,i)=>({label:p,data:byP[p],borderColor:COLORS[i%COLORS.length],backgroundColor:COLORS[i%COLORS.length],tension:.25,pointRadius:2.5,borderWidth:2}))},
-    options:{
-      responsive:true,maintainAspectRatio:false,
-      scales:{
-        x:{type:"linear",title:{display:true,text:"Week",color:"#8b949e"},ticks:{color:"#8b949e",stepSize:2},grid:{color:"#21262d"}},
-        y:{title:{display:true,text:"Cumulative return ($)",color:"#8b949e"},ticks:{color:"#8b949e"},grid:{color:"#21262d"}}
-      },
-      plugins:{legend:{labels:{color:"#e6edf3",boxWidth:12,font:{size:11}}},
-        tooltip:{callbacks:{label:ctx=>ctx.dataset.label+": "+money(ctx.parsed.y)}}}
-    }
-  });
+  const ctx=document.getElementById("chart");
+  if(chartMode==="bars"){
+    chart=new Chart(ctx,{
+      type:"bar",
+      data:{labels:standings.map(p=>p.punter),
+        datasets:[{data:standings.map(p=>p.profit),
+          backgroundColor:standings.map(p=>p.profit>=0?"rgba(63,185,80,.75)":"rgba(248,81,73,.75)"),
+          borderColor:standings.map(p=>p.profit>=0?"#3fb950":"#f85149"),
+          borderWidth:1,borderRadius:5}]},
+      options:{indexAxis:"y",responsive:true,maintainAspectRatio:false,
+        scales:{
+          x:{ticks:{color:"#8b949e",callback:v=>"$"+v},grid:{color:"#21262d"}},
+          y:{ticks:{color:"#e6edf3",font:{size:13,weight:"600"}},grid:{display:false}}
+        },
+        plugins:{legend:{display:false},
+          tooltip:{callbacks:{label:c=>money(c.parsed.x)}}}
+      }
+    });
+  } else {
+    chart=new Chart(ctx,{
+      type:"line",
+      data:{datasets:punters.map((p,i)=>({label:p,data:byP[p],borderColor:COLORS[i%COLORS.length],backgroundColor:COLORS[i%COLORS.length],tension:.3,pointRadius:0,pointHitRadius:12,borderWidth:2.5}))},
+      options:{
+        responsive:true,maintainAspectRatio:false,interaction:{mode:"nearest",intersect:false},
+        scales:{
+          x:{type:"linear",title:{display:true,text:"Week",color:"#8b949e"},ticks:{color:"#8b949e",stepSize:2},grid:{color:"#21262d"}},
+          y:{title:{display:true,text:"Cumulative return ($)",color:"#8b949e"},ticks:{color:"#8b949e"},grid:{color:"#21262d"}}
+        },
+        plugins:{legend:{labels:{color:"#e6edf3",boxWidth:12,font:{size:11}}},
+          tooltip:{callbacks:{label:c=>c.dataset.label+": "+money(c.parsed.y)}}}
+      }
+    });
+  }
 }
 function renderBets(){
   const f=document.getElementById("f-punter").value;
