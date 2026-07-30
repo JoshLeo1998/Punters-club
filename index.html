@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PC 5 — Punters Club</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#0d1117; --card:#161b22; --card2:#1c2230; --border:#2d333b;
+    --text:#e6edf3; --muted:#8b949e; --gold:#f2c14e; --green:#3fb950; --red:#f85149;
+    --accent:#58a6ff;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;padding:16px;max-width:1100px;margin:0 auto}
+  header{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+  h1{font-size:1.5rem}
+  h1 .yr{color:var(--gold)}
+  #status{color:var(--muted);font-size:.8rem}
+  #refresh{background:var(--card2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:4px 12px;cursor:pointer;font-size:.8rem}
+  #refresh:hover{border-color:var(--gold)}
+  #error{display:none;background:#3d1d1f;border:1px solid var(--red);border-radius:8px;padding:12px;margin-bottom:16px;font-size:.9rem}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:20px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px}
+  .card .lbl{color:var(--muted);font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px}
+  .card .val{font-size:1.45rem;font-weight:700}
+  .card .sub{color:var(--muted);font-size:.78rem;margin-top:4px}
+  section{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:20px}
+  section h2{font-size:1rem;margin-bottom:12px;color:var(--gold);text-transform:uppercase;letter-spacing:.06em}
+  table{width:100%;border-collapse:collapse;font-size:.88rem}
+  th{color:var(--muted);text-align:left;font-weight:600;font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;padding:6px 8px;border-bottom:1px solid var(--border)}
+  td{padding:7px 8px;border-bottom:1px solid #21262d}
+  tr:last-child td{border-bottom:none}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .pos{color:var(--green)} .neg{color:var(--red)} .pend{color:var(--muted)}
+  .medal{font-size:1rem}
+  .teamgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .teambox{background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:14px;text-align:center}
+  .teambox.lead{border-color:var(--gold)}
+  .teambox .tn{font-weight:700;margin-bottom:4px}
+  .teambox .tp{font-size:1.3rem;font-weight:700}
+  .teambox .tr{color:var(--muted);font-size:.75rem;margin-top:4px}
+  .jokers{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+  .joker{background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:10px}
+  .joker h3{font-size:.85rem;color:var(--accent);margin-bottom:6px}
+  .joker table{font-size:.8rem}
+  select{background:var(--card2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:4px 8px;font-size:.85rem;margin-bottom:10px}
+  .chartwrap{position:relative;height:320px}
+  footer{color:var(--muted);font-size:.75rem;text-align:center;padding:10px 0 30px}
+  @media(max-width:600px){
+    .teamgrid{grid-template-columns:1fr}
+    .card .val{font-size:1.2rem}
+    body{padding:10px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>🏇 Punters Club <span class="yr">PC 5</span></h1>
+  <div>
+    <span id="status">Loading…</span>
+    <button id="refresh" onclick="load()">Refresh</button>
+  </div>
+</header>
+
+<div id="error"></div>
+
+<div class="cards">
+  <div class="card"><div class="lbl">Club Profit/Loss</div><div class="val" id="c-pnl">–</div></div>
+  <div class="card"><div class="lbl">Leader</div><div class="val" id="c-leader">–</div><div class="sub" id="c-leader-p"></div></div>
+  <div class="card"><div class="lbl">Wooden Spoon</div><div class="val" id="c-spoon">–</div><div class="sub" id="c-spoon-p"></div></div>
+  <div class="card"><div class="lbl">Weeks Run</div><div class="val" id="c-weeks">–</div><div class="sub" id="c-weeks-sub"></div></div>
+</div>
+
+<section>
+  <h2>Profit Race</h2>
+  <div class="chartwrap"><canvas id="chart"></canvas></div>
+</section>
+
+<section>
+  <h2>Individual Rankings</h2>
+  <table id="t-rank"><thead><tr><th>#</th><th>Punter</th><th>Team</th><th class="num">Profit</th></tr></thead><tbody></tbody></table>
+</section>
+
+<section>
+  <h2>Team Battle</h2>
+  <div class="teamgrid" id="teams"></div>
+</section>
+
+<section>
+  <h2>Weekly Bets</h2>
+  <select id="f-punter"><option value="">All punters</option></select>
+  <table id="t-bets"><thead><tr><th>Week</th><th>Punter</th><th class="num">Stake</th><th class="num">Profit</th><th class="num">Return</th></tr></thead><tbody></tbody></table>
+</section>
+
+<section id="s-minigames">
+  <h2>Mini Games</h2>
+  <table id="t-mini" style="margin-bottom:14px"><thead><tr><th>Game</th><th>Winner</th><th>Team</th><th class="num">Profit</th></tr></thead><tbody></tbody></table>
+  <div class="jokers" id="jokers"></div>
+</section>
+
+<section id="s-bday">
+  <h2>Birthday Bets</h2>
+  <table id="t-bday"><thead><tr><th>Punter</th><th class="num">Count</th><th class="num">Stake</th><th class="num">Profit</th><th class="num">Return</th></tr></thead><tbody></tbody></table>
+</section>
+
+<footer>Live from the PC Spreadsheet — updates every time you open this page.</footer>
+
+<script>
+const SHEET_ID = "1N-oxZ-6afIs2qF5bLkUGtqU9gcrwAfi2K4Cb7jlSS2M";
+const GID = "61056966";
+const URLS = [
+  `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=${GID}`,
+  `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&gid=${GID}`
+];
+const COLORS = ["#f2c14e","#58a6ff","#3fb950","#f85149","#d29ae8","#ff9f43","#4dd0e1","#ff6bcb","#a8e05f"];
+
+/* ---------- CSV ---------- */
+function parseCSV(text){
+  const rows=[]; let row=[], cell="", q=false;
+  for(let i=0;i<text.length;i++){
+    const ch=text[i];
+    if(q){
+      if(ch==='"'){ if(text[i+1]==='"'){cell+='"';i++;} else q=false; }
+      else cell+=ch;
+    } else {
+      if(ch==='"') q=true;
+      else if(ch===','){ row.push(cell); cell=""; }
+      else if(ch==='\n'){ row.push(cell); rows.push(row); row=[]; cell=""; }
+      else if(ch!=='\r') cell+=ch;
+    }
+  }
+  if(cell!==""||row.length){ row.push(cell); rows.push(row); }
+  return rows;
+}
+const cellAt=(g,r,c)=>(g[r]&&g[r][c]!==undefined)?String(g[r][c]).trim():"";
+function findCell(g,re,fromR=0){
+  for(let r=fromR;r<g.length;r++) for(let c=0;c<(g[r]||[]).length;c++)
+    if(re.test(cellAt(g,r,c))) return [r,c];
+  return null;
+}
+function num(s){
+  if(s===null||s===undefined) return null;
+  s=String(s).replace(/[$,\s]/g,"").replace(/^\((.*)\)$/,"-$1");
+  if(s===""||isNaN(s)) return null;
+  return parseFloat(s);
+}
+const money=v=>v===null?"—":(v<0?"-$":"$")+Math.abs(v).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+const cls=v=>v===null?"pend":(v>0?"pos":(v<0?"neg":""));
+
+/* ---------- Parsers (anchor-based) ---------- */
+function parseBets(g){
+  const a=findCell(g,/^Week$/);
+  if(!a) return [];
+  const [hr,wc]=a, out=[];
+  for(let r=hr+1;r<g.length;r++){
+    const week=cellAt(g,r,wc);
+    if(week==="") break;
+    const punter=cellAt(g,r,wc+1);
+    if(punter==="") continue;
+    out.push({week:parseInt(week)||week, punter,
+      bank:num(cellAt(g,r,wc+2)), stake:num(cellAt(g,r,wc+3)),
+      profit:num(cellAt(g,r,wc+4)), ret:num(cellAt(g,r,wc+5))});
+  }
+  return out;
+}
+function parseIndividual(g){
+  const a=findCell(g,/^Individual Rankings$/i);
+  if(!a) return [];
+  const [ar,ac]=a, out=[]; let team="";
+  for(let r=ar+2;r<g.length;r++){
+    const punter=cellAt(g,r,ac+1);
+    if(punter==="") break;
+    const t=cellAt(g,r,ac); if(t) team=t;
+    out.push({punter, team, profit:num(cellAt(g,r,ac+2)), rank:parseInt(cellAt(g,r,ac+3))||null});
+  }
+  return out;
+}
+function parseTeams(g){
+  const a=findCell(g,/^Group Rankings$/i);
+  if(!a) return [];
+  const [ar,ac]=a, out=[];
+  for(let r=ar+2;r<g.length;r++){
+    const team=cellAt(g,r,ac);
+    if(team==="") break;
+    out.push({team, profit:num(cellAt(g,r,ac+1)), rank:parseInt(cellAt(g,r,ac+2))||null});
+  }
+  return out;
+}
+function parsePnl(g){
+  const a=findCell(g,/^Profit\/Loss$/i);
+  if(!a) return null;
+  const [r,c]=a;
+  return num(cellAt(g,r+1,c)) ?? num(cellAt(g,r,c+1));
+}
+function parseBirthday(g){
+  const a=findCell(g,/^BIRTHDAY BETS$/i);
+  if(!a) return [];
+  const [ar,ac]=a, out=[];
+  for(let r=ar+2;r<g.length;r++){
+    const punter=cellAt(g,r,ac);
+    if(punter==="") break;
+    out.push({punter, count:num(cellAt(g,r,ac+1)), stake:num(cellAt(g,r,ac+2)),
+      profit:num(cellAt(g,r,ac+3)), ret:num(cellAt(g,r,ac+4))});
+  }
+  return out;
+}
+function parseMiniWinners(g){
+  const a=findCell(g,/^Mini Games$/i);
+  if(!a) return [];
+  const [ar,ac]=a, out=[];
+  for(let r=ar+1;r<g.length;r++){
+    const game=cellAt(g,r,ac);
+    if(game==="") continue;
+    if(/^Quadd/i.test(game)){
+      // Quaddies block: header row has team names, rows below have stakes + winner
+      const t1=cellAt(g,r,ac+1), t2=cellAt(g,r,ac+2);
+      for(let rr=r+1;rr<g.length;rr++){
+        const label=cellAt(g,rr,ac);
+        if(label==="") break;
+        out.push({game:label+" ("+t1+" vs "+t2+")", winner:cellAt(g,rr,ac+3), team:"", profit:null});
+      }
+      break;
+    }
+    out.push({game, winner:cellAt(g,r,ac+1), team:cellAt(g,r,ac+2), profit:num(cellAt(g,r,ac+3))});
+  }
+  return out;
+}
+function parseJokers(g){
+  const blocks=[], seen={};
+  for(let r=0;r<g.length;r++){
+    for(let c=0;c<(g[r]||[]).length;c++){
+      const v=cellAt(g,r,c);
+      if(/^Joker\s*\d+$/i.test(v) && /^Stake$/i.test(cellAt(g,r,c+1))){
+        // header cols from c+1 until Net
+        const cols=[]; let cc=c+1;
+        while(cc<c+6){ const h=cellAt(g,r,cc); if(h==="")break; cols.push(h); if(/^Net$/i.test(h))break; cc++; }
+        const rows=[];
+        for(let rr=r+1;rr<g.length;rr++){
+          const name=cellAt(g,rr,c);
+          if(name===""||/^Joker/i.test(name)) break;
+          rows.push({name, vals:cols.map((_,i)=>num(cellAt(g,rr,c+1+i)))});
+        }
+        let label=v;
+        seen[label]=(seen[label]||0)+1;
+        if(seen[label]>1) label+=" ("+seen[label]+")";
+        blocks.push({label, cols, rows, ord:parseInt(v.replace(/\D/g,""))||99});
+      }
+    }
+  }
+  blocks.sort((a,b)=>a.ord-b.ord);
+  return blocks;
+}
+
+/* ---------- Render ---------- */
+let chart=null, betsCache=[];
+function render(g){
+  const bets=parseBets(g), ind=parseIndividual(g), teams=parseTeams(g),
+        pnl=parsePnl(g), bday=parseBirthday(g), mini=parseMiniWinners(g), jokers=parseJokers(g);
+  betsCache=bets;
+
+  // cards
+  const pnlEl=document.getElementById("c-pnl");
+  pnlEl.textContent=money(pnl); pnlEl.className="val "+cls(pnl);
+  const sorted=[...ind].filter(p=>p.profit!==null).sort((a,b)=>b.profit-a.profit);
+  if(sorted.length){
+    document.getElementById("c-leader").textContent="🥇 "+sorted[0].punter;
+    document.getElementById("c-leader-p").textContent=money(sorted[0].profit);
+    const last=sorted[sorted.length-1];
+    document.getElementById("c-spoon").textContent="🥄 "+last.punter;
+    document.getElementById("c-spoon-p").textContent=money(last.profit);
+  }
+  const done=new Set(bets.filter(b=>b.ret!==null||b.profit!==null).map(b=>b.week));
+  const all=new Set(bets.map(b=>b.week));
+  document.getElementById("c-weeks").textContent=done.size;
+  document.getElementById("c-weeks-sub").textContent="of "+all.size+" bet on so far";
+
+  // rankings
+  const medals=["🥇","🥈","🥉"];
+  document.querySelector("#t-rank tbody").innerHTML=sorted.map((p,i)=>
+    `<tr><td class="medal">${medals[i]||i+1}</td><td><strong>${p.punter}</strong></td><td style="color:var(--muted)">${p.team}</td><td class="num ${cls(p.profit)}">${money(p.profit)}</td></tr>`).join("");
+
+  // teams
+  const tSorted=[...teams].sort((a,b)=>(b.profit??-1e9)-(a.profit??-1e9));
+  document.getElementById("teams").innerHTML=tSorted.map((t,i)=>
+    `<div class="teambox ${i===0?"lead":""}"><div class="tn">${i===0?"👑 ":""}${t.team}</div><div class="tp ${cls(t.profit)}">${money(t.profit)}</div><div class="tr">Rank ${t.rank??"—"}</div></div>`).join("");
+
+  // bets filter options
+  const punters=[...new Set(bets.map(b=>b.punter))];
+  const sel=document.getElementById("f-punter");
+  const cur=sel.value;
+  sel.innerHTML='<option value="">All punters</option>'+punters.map(p=>`<option ${p===cur?"selected":""}>${p}</option>`).join("");
+  renderBets();
+
+  // mini games
+  document.querySelector("#t-mini tbody").innerHTML=mini.map(m=>
+    `<tr><td>${m.game}</td><td><strong>${m.winner||"—"}</strong></td><td style="color:var(--muted)">${m.team||""}</td><td class="num ${cls(m.profit)}">${m.profit===null?"":money(m.profit)}</td></tr>`).join("");
+  document.getElementById("jokers").innerHTML=jokers.map(j=>{
+    const rows=[...j.rows].sort((a,b)=>(b.vals[b.vals.length-1]??-1e9)-(a.vals[a.vals.length-1]??-1e9));
+    return `<div class="joker"><h3>${j.label}</h3><table><thead><tr><th>Punter</th>${j.cols.map(h=>`<th class="num">${h}</th>`).join("")}</tr></thead><tbody>${
+      rows.map(rw=>`<tr><td>${rw.name}</td>${rw.vals.map((v,i)=>`<td class="num ${i===rw.vals.length-1?cls(v):""}">${money(v)}</td>`).join("")}</tr>`).join("")
+    }</tbody></table></div>`;}).join("");
+
+  // birthday
+  document.querySelector("#t-bday tbody").innerHTML=bday.map(b=>
+    `<tr><td>${b.punter}</td><td class="num">${b.count??"—"}</td><td class="num">${b.stake===null?"—":money(b.stake)}</td><td class="num">${b.profit===null?"—":money(b.profit)}</td><td class="num ${cls(b.ret)}">${b.ret===null?"—":money(b.ret)}</td></tr>`).join("");
+  document.getElementById("s-bday").style.display=bday.length?"":"none";
+  document.getElementById("s-minigames").style.display=(mini.length||jokers.length)?"":"none";
+
+  // chart
+  const byP={};
+  punters.forEach(p=>byP[p]=[]);
+  const weeks=[...all].sort((a,b)=>a-b);
+  punters.forEach(p=>{
+    let cum=0;
+    weeks.forEach(w=>{
+      const b=bets.find(x=>x.punter===p&&x.week===w);
+      if(b&&b.ret!==null){ cum+=b.ret; byP[p].push({x:w,y:+cum.toFixed(2)}); }
+    });
+  });
+  if(chart) chart.destroy();
+  chart=new Chart(document.getElementById("chart"),{
+    type:"line",
+    data:{datasets:punters.map((p,i)=>({label:p,data:byP[p],borderColor:COLORS[i%COLORS.length],backgroundColor:COLORS[i%COLORS.length],tension:.25,pointRadius:2.5,borderWidth:2}))},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      scales:{
+        x:{type:"linear",title:{display:true,text:"Week",color:"#8b949e"},ticks:{color:"#8b949e",stepSize:2},grid:{color:"#21262d"}},
+        y:{title:{display:true,text:"Cumulative return ($)",color:"#8b949e"},ticks:{color:"#8b949e"},grid:{color:"#21262d"}}
+      },
+      plugins:{legend:{labels:{color:"#e6edf3",boxWidth:12,font:{size:11}}},
+        tooltip:{callbacks:{label:ctx=>ctx.dataset.label+": "+money(ctx.parsed.y)}}}
+    }
+  });
+}
+function renderBets(){
+  const f=document.getElementById("f-punter").value;
+  const rows=betsCache.filter(b=>!f||b.punter===f).slice().reverse();
+  document.querySelector("#t-bets tbody").innerHTML=rows.map(b=>
+    `<tr><td>${b.week}</td><td><strong>${b.punter}</strong></td><td class="num">${b.stake===null?"—":money(b.stake)}</td><td class="num">${b.profit===null?'<span class="pend">pending</span>':money(b.profit)}</td><td class="num ${cls(b.ret)}">${b.ret===null?"—":money(b.ret)}</td></tr>`).join("");
+}
+document.getElementById("f-punter").addEventListener("change",renderBets);
+
+/* ---------- Load ---------- */
+async function load(){
+  const status=document.getElementById("status"), err=document.getElementById("error");
+  status.textContent="Loading…"; err.style.display="none";
+  let text=null, lastErr=null;
+  for(const u of URLS){
+    try{
+      const res=await fetch(u,{redirect:"follow"});
+      if(res.ok){ const t=await res.text(); if(t&&t.length>50&&!/^</.test(t.trim())){ text=t; break; } }
+      lastErr="HTTP "+res.status;
+    }catch(e){ lastErr=e.message; }
+  }
+  if(!text){
+    status.textContent="Failed to load";
+    err.style.display="block";
+    err.textContent="Couldn't load the spreadsheet ("+(lastErr||"no data")+"). Check the sheet is still shared as 'Anyone with the link → Viewer'.";
+    return;
+  }
+  try{
+    render(parseCSV(text));
+    status.textContent="Updated "+new Date().toLocaleString(undefined,{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"});
+  }catch(e){
+    status.textContent="Parse error";
+    err.style.display="block";
+    err.textContent="Loaded the sheet but couldn't parse it — the PC 5 layout may have changed. ("+e.message+")";
+  }
+}
+load();
+</script>
+</body>
+</html>
