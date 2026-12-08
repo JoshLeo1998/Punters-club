@@ -325,16 +325,15 @@ function render(g){
         pnl=parsePnl(g), bday=parseBirthday(g), mini=parseMiniWinners(g), jokers=parseJokers(g);
   betsCache=bets;
 
-  // this week's matchup: punters on the highest week that has names entered
+  // singles: one punter per week — whoever is on the last row with a name entered
   const mu=document.getElementById("matchup");
-  const lastWk=Math.max(...bets.map(b=>typeof b.week==="number"?b.week:-1));
-  const pair=bets.filter(b=>b.week===lastWk);
-  if(pair.length){
-    const info=p=>ind.find(x=>x.punter===p)||{};
+  const onPunt=bets.length?bets[bets.length-1]:null;
+  if(onPunt){
+    const i=ind.find(x=>x.punter===onPunt.punter)||{};
     mu.style.display="";
-    mu.innerHTML=`<div class="mu-wk">This Week · Week ${lastWk}</div><div class="mu-row">`+
-      pair.map(b=>{const i=info(b.punter);return `<div class="mu-p"><div class="mu-name">${dispName(b.punter)}</div><div class="mu-prof ${cls(i.profit)}">${i.profit==null?"":money(i.profit)}</div></div>`;})
-      .join(`<div class="mu-vs">VS</div>`)+`</div>`;
+    mu.innerHTML=`<div class="mu-wk">On the Punt · Week ${onPunt.week}</div>`+
+      `<div class="mu-row"><div class="mu-p"><div class="mu-name">${dispName(onPunt.punter)}</div>`+
+      `<div class="mu-prof ${cls(i.profit)}">${i.profit==null?"":"Season: "+money(i.profit)}</div></div></div>`;
   } else mu.style.display="none";
 
   // vale Duff 🕯️
