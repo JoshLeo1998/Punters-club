@@ -178,6 +178,11 @@ function publish(key,d){
 }
 function organiser(key,action,id){
   admin_(key);
+  if(action==='rotate'&&MODE==='production'){
+    const c=JSON.parse(props_().getProperty('weekly')||'null');
+    if(!c)throw Error('Save the turn order and next member first.');
+    return locked_(()=>nextAssignedWeek_(c,Utilities.formatDate(new Date(),'Australia/Sydney','yyyy-MM-dd')));
+  }
   if(action==='rotate'){nextWeek_();return 'Week opened. '+alert_('The Soldiers • Weekly assignments updated.')}
   return locked_(()=>{
     const r=report().rows.find(x=>x.id===id);

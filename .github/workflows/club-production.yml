@@ -39,3 +39,16 @@ jobs:
         env:
           CLUB_STAGING: ${{ secrets.CLUB_STAGING }}
         run: python3 deploy_production.py
+
+      - name: Check production in a fresh browser
+        working-directory: club-results
+        env:
+          VERIFY_RELEASE_ENTRIES: '1'
+        run: |
+          python3 -m pip install --quiet playwright==1.56.0
+          python3 smoke-production.py
+      - name: Check signed rotation connection
+        working-directory: club-results
+        env:
+          CLUB_STAGING: ${{ secrets.CLUB_STAGING }}
+        run: python3 weekly-cron.py
