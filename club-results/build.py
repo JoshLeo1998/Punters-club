@@ -29,6 +29,7 @@ end=base.index('    status.textContent="Updated',start)
 def version(source):
  return base[:start]+'  try{\n    render('+source+');\n'+base[end:]
 live=version('await new Promise((ok,fail)=>google.script.run.withSuccessHandler(ok).withFailureHandler(fail).dashboardGrid())')
+live=live.replace("preview=typeof google==='undefined'", 'preview=false')
 Path('Code.gs').write_text(read('Server.js')+'\nconst PAGE='+json.dumps(live)+';\n')
 demo=version(read('snapshot.json').strip().replace('<',r'\u003c')).replace('status.textContent="Updated "+new Date().toLocaleString(undefined,{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"});','status.textContent="Preview · 16 Dec 2026";')
 demo=re.sub('<script src="https://cdnjs[^>]*></script>',lambda m:'<script>'+read('chart.js')+'</script>',demo)

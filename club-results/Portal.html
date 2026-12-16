@@ -621,7 +621,7 @@ async function load(year){
    el(item,'button',r.event,'jk-toggle').onclick=()=>{if(!busy&&canLeave()){mode=r.kind;choose();showPanel(false,true);const active=rows.filter(x=>x.open);if(active.length===1)openForm(active[0]);else $('notes').textContent=r.rules||''}};
    el(item,'span',(r.event.toLowerCase().includes(r.kind.toLowerCase())?'':' · '+r.kind)+' · '+status+(r.sample?' · Sample':''))
  }
- if(current&&key&&(r.kind!=='Weekly'||!done)){
+ if(current&&!manage.hidden&&(r.kind!=='Weekly'||!done)){
    const line=el($('managed'),'div','','line row');
    el(line,'span',r.event+' · '+status);
    const action=r.locked?'unlock':'lock';
@@ -805,7 +805,7 @@ for(const type of ['Joker','Quaddie'])$('new'+type).onclick=()=>{
 if(preview){$('demo').hidden=false;key='demo';manage.hidden=false;run(()=>load())}
 else google.script.url.getLocation(loc=>run(async()=>{
  const secret=new URLSearchParams(loc.hash).get('ceo');
- if(secret){try{if(await call('canManage',secret)){key=secret;manage.hidden=false}}catch{}}
+ if(await call('canManage',secret)){key=secret||'';manage.hidden=false}
  await load()
 }));
 })();

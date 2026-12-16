@@ -1,4 +1,13 @@
-// Private standalone Apps Script. Organiser methods require the secret link.
+function setupTest() {
+  const book = book_();
+  if (book.getName() !== 'The Soldiers - STAGING - Test only' || !book.getSheetByName('PC 5')) throw Error('Check the test spreadsheet name and PC 5 tab.');
+  if (!isOwner_()) throw Error('Run setupTest from the Google account that owns the staging spreadsheet.');
+  initialise_();
+  const rows = report().rows;
+  if (!rows.length) throw Error('No weekly entries found.');
+  console.log('ADMIN TEST READY — ' + rows.length + ' entries. Notifications disabled.');
+}
+// Private standalone Apps Script. Only the staging spreadsheet owner or a valid organiser link can manage rounds.
 const BOOK='YOUR_PRIVATE_SPREADSHEET_ID';
 const seasons=['PC1','PC2','PC3','PC4','PC 5'];
 const props_=()=>PropertiesService.getScriptProperties();
@@ -11,7 +20,7 @@ function locked_(fn){
   try{return fn()} finally{try{SpreadsheetApp.flush()}finally{lock.releaseLock()}}
 }
 function doGet(){
-  return HtmlService.createHtmlOutput(PAGE).setTitle('The Soldiers • Results')
+  return HtmlService.createHtmlOutput(PAGE).setTitle('The Soldiers • TEST')
     .addMetaTag('viewport','width=device-width, initial-scale=1');
 }
 function list_(s,start,col,width){
@@ -96,19 +105,20 @@ function newSeason_(){
   book_().insertSheet(name).getRange('B2:G2').setValues([['Week','Punter','Bank','Stake','Profit','Return']]);
   props_().setProperties({season:name,cursor:'0',extra:JSON.stringify([...JSON.parse(props_().getProperty('extra')||'[]'),name])});
 }
+function isOwner_(){
+  try {
+    const viewer=String(Session.getActiveUser().getEmail() || '').trim().toLowerCase();
+    if (!viewer) return false;
+    const owner=book_().getOwner();
+    return !!owner && viewer===String(owner.getEmail() || '').trim().toLowerCase();
+  } catch (e) { return false; }
+}
 function admin_(key){
+  if(isOwner_()) return;
   const secret=props_().getProperty('organiser');
   if(!secret||secret.length<32||key!==secret)throw Error('Check organiser link.');
 }
-function alert_(message){
-  const topic=props_().getProperty('topic');
-  if(!/^[A-Za-z0-9_-]{32,100}$/.test(topic||''))return 'Alerts off';
-  try{
-    const res=UrlFetchApp.fetch('https://ntfy.sh/'+topic,{method:'post',payload:message,
-      headers:{Click:ScriptApp.getService().getUrl()},muteHttpExceptions:true});
-    return res.getResponseCode()===200?'Alert sent':'Alert failed';
-  }catch(e){return 'Alert failed'}
-}
+function alert_(){return 'Alerts disabled for testing'}
 function remind(key){
   admin_(key);
   if(!report().rows.some(x=>x.open))return 'No open results';
@@ -168,4 +178,6 @@ function dashboardGrid(){
   return book_().getSheetByName('PC 5').getRange('A1:V130').getDisplayValues();
 }
 
-function canManage(key){admin_(key);return true}
+function canManage(key){
+  try { admin_(key); return true; } catch (e) { return false; }
+}
