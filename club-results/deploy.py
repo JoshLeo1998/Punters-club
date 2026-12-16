@@ -70,6 +70,18 @@ if __name__=='__main__':
     try:
         main()
     except HTTPError as e:
-        sys.exit('Google API HTTP '+str(e.code)+'. Check authorisation and deployment settings.')
+        try:
+            error=json.load(e).get('error',{})
+            message=str(error.get('message','')).lower()
+            reasons={str(d.get('reason','')) for d in error.get('details',[]) if isinstance(d,dict)}
+        except Exception:
+            message=''; reasons=set()
+        if 'has not enabled' in message or 'disabled' in message or 'accessnotconfigured' in message or 'SERVICE_DISABLED' in reasons:
+            sys.exit('GOOGLE_API_DISABLED: Enable Google Apps Script API in the owner account settings.')
+        if 'scope' in message or 'ACCESS_TOKEN_SCOPE_INSUFFICIENT' in reasons:
+            sys.exit('GOOGLE_SCOPE_MISSING: Google credential lacks a required Apps Script scope.')
+        if 'caller does not have permission' in message or 'permission denied' in message:
+            sys.exit('GOOGLE_PERMISSION_DENIED: Check project edit access for the authorising account.')
+        sys.exit('Google API HTTP '+str(e.code)+'. Google rejected this API operation. No credentials logged.')
     except Exception as e:
         sys.exit(str(e) if type(e) is ValueError else 'Review staging configuration and project state. '+type(e).__name__)
