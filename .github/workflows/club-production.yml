@@ -1,0 +1,54 @@
+name: Club production
+on:
+  push:
+    branches: [production/club-release, main]
+    paths: ['club-results/**', '.github/workflows/club-production.yml']
+permissions:
+  contents: read
+concurrency:
+  group: club-staging
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - working-directory: club-results
+        run: |
+          python3 build.py
+          node checks.js
+          node verify-owner.cjs
+          node test-accounting.cjs
+          node test-weekly.cjs
+          python3 test_production.py
+          git diff --exit-code -- Code.gs Portal.html
+  deploy:
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: club-staging
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Deploy production version and preserve staging
+        working-directory: club-results
+        env:
+          CLUB_STAGING: ${{ secrets.CLUB_STAGING }}
+        run: python3 deploy_production.py
+
+      - name: Check production in a fresh browser
+        working-directory: club-results
+        env:
+          VERIFY_RELEASE_ENTRIES: '0'
+        run: |
+          python3 -m pip install --quiet playwright==1.56.0
+          python3 smoke-production.py
+      - name: Check signed rotation connection
+        working-directory: club-results
+        env:
+          CLUB_STAGING: ${{ secrets.CLUB_STAGING }}
+        run: python3 weekly-cron.py

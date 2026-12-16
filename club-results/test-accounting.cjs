@@ -1,0 +1,21 @@
+const assert=require('node:assert/strict'),fs=require('fs');
+const api=eval(fs.readFileSync('Server.js','utf8')+';({rollup_,parseMoney_,props_})');
+const source=JSON.parse(fs.readFileSync('snapshot.json'));
+while(source.length<130)source.push([]);
+for(let r=4;r<11;r++){source[r]||=[];source[r][9]='Player '+r;source[r][10]='100.00';source[r][11]='1'}
+source[18][8]='$1,000.00';
+const copy=()=>structuredClone(source),j={kind:'Joker',name:'Player 4',net:4500},q={kind:'Quaddie',name:'Club',net:-10000};
+let grid=api.rollup_(copy(),[j,q,{kind:'Joker',name:'Player 5',net:null}]);
+assert.equal(grid[4][10],'145.00');assert.equal(grid[5][10],'100.00');assert.equal(grid[18][8],'945.00');
+assert.equal(api.rollup_(copy(),[j,q])[18][8],'945.00');
+assert.equal(api.rollup_(copy(),[{...j,net:6000},q])[4][10],'160.00');
+assert.equal(api.rollup_(copy(),[q])[4][10],'100.00');
+const raw={organiser:'stage-only',bank:'100',locks:'["stage"]'};
+const service={getProperty:k=>raw[k],setProperty:(k,v)=>raw[k]=v,getProperties:()=>raw,setProperties:x=>Object.assign(raw,x)};
+const PropertiesService={getScriptProperties:()=>service};
+const production=eval(fs.readFileSync('Server.js','utf8').replace("const MODE='staging'","const MODE='production'")+';props_()');
+assert.equal(production.getProperty('organiser'),undefined);
+production.setProperty('organiser','prod-only');production.setProperties({bank:'200'});
+assert.equal(raw.organiser,'stage-only');assert.equal(raw.bank,'100');
+assert.deepEqual(production.getProperties(),{organiser:'prod-only',bank:'200'});
+console.log('Joker, Quaddie, corrections, repeated refresh and deployment isolation passed');

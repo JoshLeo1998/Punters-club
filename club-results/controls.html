@@ -1,0 +1,345 @@
+<!doctype html><html lang="en"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>The Soldiers | Clubhouse</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:24px 16px 70px;max-width:810px;background:#0a1416;color:#f4f6ee;font:16px/1.5 system-ui}header,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}h1,h2,p{margin:6px 0 14px}h1{font: bold 36px Georgia}h2{font-size:21px}small,label,summary{color:#b7c9c9}summary{cursor:pointer}b,.gold{color:#f4cd77}section,details{border:1px solid #2d4447;background:#102224;padding:18px;border-radius:15px;margin:14px 0}input,select,textarea,button,a{font:inherit;color:inherit;border-radius:9px;padding:10px;border:1px solid #425859;background:#0a171b;max-width:100%}button,a{font-weight:650;cursor:pointer;text-decoration:none;display:inline-block}button:hover,a:hover{border-color:#e9c479}.primary{background:#f4cd77;color:#192324}input,textarea{width:100%;display:block;margin:5px 0 12px}input[type=checkbox]{display:inline;width:auto}button:disabled{opacity:.5}textarea{min-height:120px}.line{padding:12px 0;border-top:1px solid #294044}.plus{color:#75deba}.minus{color:#ff998a}.slip{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:center}#msg{position:sticky;top:4px;background:#234344;z-index:5;border-radius:10px}#msg:not(:empty){padding:12px}pre{white-space:pre-wrap;font:inherit;overflow-wrap:anywhere}img{max-width:100%;max-height:280px}article{flex:1;min-width:100px}article strong{display:block;font-size:21px} [hidden]{display:none!important}
+#tabs{display:flex;margin:12px 0;background:var(--card2);border-radius:8px;padding:3px}#tabs button{flex:1;background:transparent;border:0;font-size:14px;padding:9px 3px;color:var(--muted)}#tabs [aria-pressed=true]{background:var(--gold);color:var(--bg)}#demo,#close,#ceo,#add,#cancel,#more summary{font-size:13px}#close,#ceo,#cancel,#add{border:0;background:none;color:var(--accent);padding:5px}#form{padding:0;border:0;background:none}#save,#pick{width:100%}#save{margin-top:14px}#more{padding:10px;background:none;border:none}#files{font-size:13px}#total{font-weight:600}#entries label{font-size:13px}#entries input{font-size:16px}.slip:only-child button{display:none}#notes{white-space:pre-line;color:var(--muted);font-size:14px}#notes:empty,#msg:empty{display:none}#verified{accent-color:var(--gold)}#form label{font-size:14px}#form input{padding:9px}#form input[type=checkbox]{margin:0}#choose{font-size:13px;display:block}#pick{margin-top:5px}#demo{color:var(--muted)}#admin{padding:12px}
+</style>
+<header><div><small class=gold>CLUBHOUSE &nbsp; / &nbsp; RESULTS</small><h1>The Soldiers</h1></div><select aria-label=Season id=years></select></header>
+<div id=demo hidden>Preview · Sample data</div>
+<p id=msg role=status></p>
+<div id=admin hidden>
+<div class=row><button id=newJoker>Create Joker</button><button id=newQuaddie>Create Quaddie</button></div>
+<section id=compose hidden><h2 id=creating></h2>
+<div id=structure hidden><label>Quaddie format<select id=format style="width:100%"><option value=one>One entry</option><option value=teams>Teams</option></select></label></div><p id=guide></p>
+<label>Announcement &amp; rules</label><textarea id=rules placeholder="Joker 11&#10;$25 each&#10;Players: Leo, Roo&#10;Highest net return wins."></textarea>
+
+<div id=draft hidden><small role=status id=hint></small> <button id=parse style="font-size:13px;padding:5px">Refill from text</button><br>
+<select id=kind hidden><option>Joker</option><option>Quaddie</option></select>
+<label>Round title<input id=title></label><label><span id=amountLabel>Stake per entry ($)</span><input id=bank inputmode=decimal></label>
+<label id=roster><span id=rosterLabel></span><input id=names></label><div id=jokerMembers hidden></div><div id=shares></div><p id=allocation></p><button class=primary id=publish>Publish round</button></div>
+</section>
+<div id=managed></div><details><summary>Weekly rotation &amp; reminders</summary><section><h2>Automatic weekly rotation</h2><p>Every Monday in Sydney time. Earlier pending results stay open.</p><label><input type=checkbox id=weeklyEnabled> Enable weekly rotation</label><label>Turn order, one name per line<textarea id=weeklyOrder></textarea></label><label>Next member<select id=weeklyNext></select></label><label>Monday hour (Sydney, 0–23)<input id=weeklyHour inputmode=numeric value=8></label><button id=saveWeekly>Save rotation</button><small id=weeklyStatus></small></section><hr><button id=rotate>Open next week</button> <button id=remind>Remind everyone</button></details></div>
+<div id=member><div id=tabs><button aria-pressed=true>Weekly</button><button>Joker</button><button>Quaddie</button></div>
+
+<label id=choose>Entry<select id=pick></select></label><p id=notes></p><section id=form hidden><label>Upload slips (optional)<input id=files type=file multiple accept="image/png,image/jpeg,image/webp"></label>
+<div id=images></div><div id=entries></div><button id=add>+ Add bet</button><p id=total></p>
+<label><input type=checkbox id=verified> All bets are settled and amounts are correct.</label>
+<div><button class=primary id=save disabled>Confirm result</button> <button id=cancel>Reset</button></div></section>
+<details id=more><summary>Rounds, history &amp; settings</summary><select id=years aria-label="Season"></select><details id=alerts hidden><summary>Phone alerts</summary><p>Install ntfy, then subscribe to this topic on ntfy.sh and allow notifications. Keep it private. Anyone with the topic can read or post alerts.</p><pre id=topic></pre><a href="https://ntfy.sh/" target=_blank rel=noreferrer>Open ntfy</a></details>
+<div id=stats class=row></div><div id=rounds></div><details><summary>Weekly standings</summary><div id=table></div></details><details><summary>Settled rounds</summary><div id=past></div></details>
+<button id=reload>Refresh</button></details></div> <a target=_blank href="https://joshleo1998.github.io/Punters-club/">Original dashboard ↗</a>
+<script>
+const $=id=>document.getElementById(id), preview=typeof google==='undefined';
+let key='',state,selected,hashes=[],busy=false,worker;
+const dollars=x=>(x<0?'−':'')+'$'+(Math.abs(x)/100).toFixed(2);
+const cents=x=>/^\d{1,8}(\.\d{1,2})?$/.test(x.trim())?Math.round(Number(x)*100):NaN;
+function el(parent,tag,text,cls=''){
+ const node=document.createElement(tag);node.textContent=text;node.className=cls;parent.append(node);return node
+}
+function msg(t){$('msg').textContent=t}
+const fake={year:'PC 5',years:['PC4','PC 5'],rows:[['Joel',18000],['Smithy',null]].map(([name,gross],id)=>({name,id,kind:'Weekly',event:'Week 36',gross,stake:10000,net:gross===null?null:gross-10000,open:gross===null}))};
+let mode='Weekly';
+for(const [kind,event,stake,names,rules] of [['Joker','Joker 11',2500,['Leo','Roo'],'Highest net return wins.'],['Quaddie','Saturday Quaddie',5000,["The Butze’s","The KAKA’s"],'One result per team.']]){
+ for(const name of names)fake.rows.push({sample:true,kind,event,name,rules,stake,id:fake.rows.length,open:true,gross:null,net:null})
+}
+function choose(){
+ for(const b of $('tabs').children)b.hidden=b.textContent!=='Weekly'&&!state.rows.some(r=>r.kind===b.textContent&&r.open);
+ if(!state.rows.some(r=>r.kind===mode&&r.open))mode='Weekly';
+ selected=null;$('form').hidden=true;$('notes').textContent='';
+ for(const b of $('tabs').children)b.setAttribute('aria-pressed',String(b.textContent===mode));
+ const rows=state.rows.filter(x=>x.open&&x.kind===mode);
+ $('pick').replaceChildren(new Option(rows.length?'Select your '+(mode==='Quaddie'?'round or team':'name'):'No open '+mode.toLowerCase()+' entries',''),...rows.map(x=>new Option(x.event+' · '+x.name+' · '+dollars(x.stake),String(x.id))));
+ $('pick').disabled=!rows.length;
+ if(rows.length===1)openForm(rows[0]);
+}
+function dirty(){
+ const inputs=$('entries').querySelectorAll('input');
+ return selected&&(hashes.length||inputs.length!==2||inputs[1].value!==''||cents(inputs[0].value)!==selected.stake)
+}
+function canLeave(){return !dirty()||confirm('Discard unsaved amounts?')}
+for(const b of $('tabs').children)b.onclick=()=>{if(!state||busy||mode===b.textContent||!canLeave())return;mode=b.textContent;msg('');$('more').open=false;choose()};
+$('pick').onchange=()=>{const x=state.rows.find(r=>String(r.id)===$('pick').value);if(busy||!canLeave()){$('pick').value=selected?String(selected.id):'';return}msg('');if(x)openForm(x);else choose()};
+function demoCall(fn,[a,b,c]){
+ if(fn==='report')return a==='PC4'?{...fake,year:a,rows:[{...fake.rows[0],event:'Week 1'}]}:fake;
+ if(fn==='publish')b.names.forEach((name,i)=>fake.rows.push({...b,name,stake:b.format==='teams'?b.shares[i]:b.stake,id:fake.rows.length,open:true,gross:null,net:null}));
+ if(fn==='submitResult'){const r=fake.rows.find(x=>x.id===a);r.gross=b.reduce((s,x)=>s+x.gross,0);r.net=r.gross-r.stake;r.open=false}
+ if(fn==='organiser'&&b==='rotate')return 'Rotation requires the connected spreadsheet.';
+ if(fn==='organiser'){const r=fake.rows.find(x=>x.id===c);fake.rows.filter(x=>x.event===r.event&&x.kind===r.kind).forEach(x=>{x.locked=b==='lock';x.open=!x.locked&&x.net===null})}
+ return 'Preview only • No sheet changes or notifications.'
+}
+function call(fn,...args){
+ if(preview)return Promise.resolve(demoCall(fn,args));
+ return new Promise((ok,fail)=>google.script.run.withSuccessHandler(ok).withFailureHandler(fail)[fn](...args))
+}
+async function run(fn){
+ if(busy)return;busy=true;$('member').inert=$('admin').inert=true;msg('Working…');
+ try{const result=await fn();msg(result||'')}catch(e){msg(e.message||String(e))}finally{busy=false;$('member').inert=$('admin').inert=false;update()}
+}
+async function load(year){
+ const next=await call('report',year||'');
+ const keep=!$('admin').hidden&&dirty()&&next.rows.find(r=>r.id===selected.id&&r.open);
+ const saved=keep&&{rows:[...$('entries').children],images:[...$('images').children],hashes,checked:$('verified').checked};
+ if(keep)mode=keep.kind;
+ state=next;$('form').hidden=true;selected=null;
+ $('years').replaceChildren(...state.years.map(y=>new Option(y,y,false,y===state.year)));
+ $('managed').replaceChildren();
+ const highlights=document.getElementById('activeRounds');
+ const current=state.year===state.years.at(-1);
+ if(current)highlights.replaceChildren();
+ $('alerts').hidden=!state.topic;$('topic').textContent=state.topic||'';
+ choose();
+ if(keep){
+   openForm(keep);$('entries').replaceChildren(...saved.rows);$('images').replaceChildren(...saved.images);
+   hashes=saved.hashes;$('verified').checked=saved.checked;update()
+ }
+ for(const id of ['stats','table','rounds','past'])$(id).replaceChildren();
+ if(!$('admin').hidden&&!preview)await loadWeekly();
+ const weekly=state.rows.filter(x=>x.kind==='Weekly'&&x.net!==null);
+ const sum=a=>a.reduce((s,x)=>s+x.net,0);
+ for(const [title,val] of [['Weekly net',dollars(sum(weekly))],['Settled',weekly.length],['Open entries',state.rows.filter(x=>x.open).length]]){
+ const a=el($('stats'),'article','');el(a,'small',title);el(a,'strong',val)}
+ const groups=new Map(),scores=new Map();
+ for(const x of weekly)scores.set(x.name,(scores.get(x.name)||0)+x.net);
+ for(const [name,net] of [...scores].sort((a,b)=>b[1]-a[1])){
+ const row=el($('table'),'div','','row line');el(row,'span',name);el(row,'strong',dollars(net),net<0?'minus':'plus')}
+ for(const r of state.rows){const k=JSON.stringify([r.kind,r.event]);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r)}
+ for(const rows of [...groups.values()].reverse()){
+ const r=rows[0],done=rows.every(x=>x.net!==null),card=el($(done?'past':'rounds'),'section','');
+ el(card,'small',r.kind.toUpperCase()+'   /   '+rows.filter(x=>x.net!==null).length+' of '+rows.length+' settled');
+ el(card,'h2',r.event);if(r.rules)el(card,'pre',r.rules);
+ for(const x of rows.sort((a,b)=>(b.net??-Infinity)-(a.net??-Infinity))){
+ const row=el(card,'div','','row line');el(row,'span',x.name+' · '+dollars(x.stake));
+ if(x.open)el(row,'button','Select').onclick=()=>{if(!busy&&canLeave()){mode=x.kind;choose();openForm(x);$('more').open=false}};
+ else el(row,'strong',x.net===null?'Closed':dollars(x.net),x.net===null?'':x.net<0?'minus':'plus')}
+ const count=rows.filter(x=>x.net===null).length;
+ const status=r.locked?'Locked':done?'Completed':count+' outstanding';
+ if(current&&r.kind!=='Weekly'&&!done&&!r.locked){
+   const item=el(highlights,'div','');item.style.cssText='font-size:13px;margin:8px 0;color:var(--muted)';
+   el(item,'button',r.event,'jk-toggle').onclick=()=>{if(!busy&&canLeave()){mode=r.kind;choose();showPanel(false,true);const active=rows.filter(x=>x.open);if(active.length===1)openForm(active[0]);else $('notes').textContent=r.rules||''}};
+   el(item,'span',(r.event.toLowerCase().includes(r.kind.toLowerCase())?'':' · '+r.kind)+' · '+status+(r.sample?' · Sample':''))
+ }
+ if(current&&!manage.hidden&&(r.kind!=='Weekly'||!done)){
+   const line=el($('managed'),'div','','line row');
+   el(line,'span',r.event+' · '+status);
+   const action=r.locked?'unlock':'lock';
+   el(line,'button',r.locked?'Unlock':'Lock').onclick=()=>change('organiser',key,action,r.id)
+ }
+ }
+}
+function change(...args){run(async()=>{const t=await call(...args);await load();return t})}
+$('reload').onclick=()=>run(()=>load(state?.year));$('years').onchange=e=>run(()=>load(e.target.value));
+const single=()=>$('kind').value==='Quaddie'&&$('format').value==='one';
+const teams=()=>$('kind').value==='Quaddie'&&!single();
+const namesList=()=>single()?['Club']:$('names').value.split(',').map(x=>x.trim());
+const parts=()=>[...$('shares').querySelectorAll('input')].map(i=>cents(i.value));
+function balance(){
+ const a=parts(),total=cents($('bank').value),sum=a.reduce((x,y)=>x+y,0);
+ const ok=teams()&&a.length>=2&&a.length===namesList().length&&a.every(v=>v>0)&&total===sum;
+ $('allocation').textContent=teams()?(a.length<2?'Enter at least two teams and the total stake.':(isFinite(sum)?dollars(sum):'—')+' allocated of '+dollars(total)+(ok?'':' · Check team amounts')):'';
+ $('publish').disabled=teams()&&!ok
+}
+function memberPicker(){
+ const box=$('jokerMembers');box.hidden=$('kind').value!=='Joker';
+ if(box.hidden)return;
+ const roster=state.members||[...new Set(state.rows.filter(r=>r.kind!=='Quaddie').map(r=>r.name))];
+ const picked=$('names').value.split(',').map(n=>n.trim().toLowerCase()).filter(Boolean);
+ box.replaceChildren();
+ const header=el(box,'div','','row');el(header,'label','Members');
+ el(header,'button',picked.length===roster.length?'Clear selection':'Select all').onclick=()=>{
+  $('names').value=picked.length===roster.length?'':roster.join(', ');edits.add('names');feedback()
+ };
+ for(const name of roster){
+  const label=el(box,'label','','row');label.style.cssText='justify-content:flex-start;gap:10px;min-height:44px';
+  const check=el(label,'input','');check.type='checkbox';check.style.cssText='width:auto;margin:0';check.checked=picked.includes(name.toLowerCase());
+  el(label,'span',name);
+  check.onchange=()=>{
+   const chosen=new Set($('names').value.split(',').map(x=>x.trim()).filter(Boolean));
+   for(const n of [...chosen])if(n.toLowerCase()===name.toLowerCase())chosen.delete(n);
+   if(check.checked)chosen.add(name);
+   $('names').value=[...chosen].join(', ');edits.add('names');feedback()
+  }
+ }
+ const unknown=picked.filter(n=>!roster.some(r=>r.toLowerCase()===n));
+ if(unknown.length)el(box,'p','Check names in the announcement: '+unknown.join(', '));
+}
+function layout(){
+ const q=$('kind').value==='Quaddie';
+ $('structure').hidden=!q;$('roster').hidden=!q||single();memberPicker();
+ $('guide').textContent=!q?'Select the participating members below. Paste the announcement and stake to keep all rules visible to members.':single()?'One club stake and one combined return. Paste a title and total amount.':'Enter one total stake and comma-separated teams. Adjust the equal split below if needed.';
+ $('amountLabel').textContent=q?'Total Quaddie stake ($)':'Stake per entry ($)';
+ $('rosterLabel').textContent=q?'Teams, separated by commas':'Members, separated by commas';
+ $('rules').placeholder=!q?'Joker 12\nLeo, Roo\n100':single()?'Saturday Quaddie\n100':'Saturday Quaddie\nTeams: North, South\n100';
+ const total=cents($('bank').value),names=namesList(),box=$('shares');
+ const signature=JSON.stringify([teams(),total,names]);
+ if(box.dataset.signature!==signature){
+ box.dataset.signature=signature;box.replaceChildren();
+ if(teams()&&total>0&&names.length>=2&&names.length<=50&&names.every(Boolean)){
+ el(box,'small','Team shares ($) · Editing teams or total resets the split.');
+ names.forEach((n,i)=>{const input=el(el(box,'label',n),'input','');input.inputMode='decimal';input.value=((Math.floor(total/names.length)+(i<total%names.length?1:0))/100).toFixed(2);input.oninput=balance})
+ }}
+ balance()
+}
+$('format').onchange=()=>{layout();feedback()};
+const edits=new Set();
+const fields={title:'round title',bank:'stake',names:'members or teams'};
+function feedback(){
+ layout();const missing=Object.keys(fields).filter(k=>(k!=="names"||!single())&&!$(k).value.trim()).map(k=>fields[k]);
+ $('hint').textContent=missing.length?'Please enter or clarify the '+missing.join(' and ')+'.':'Review the details before publishing.';
+}
+for(const id in fields)$(id).oninput=()=>{edits.add(id);feedback()};
+function populate(reset=false){
+ const t=$('rules').value.trim();
+ if(reset||!t)edits.clear();
+ $('draft').hidden=!t;
+ const lines=t.split(/\r?\n/).map(x=>x.trim());
+ const amountLine=/^(?:(?:(?:total |flat )?(?:stake|amount|total)(?: per entry)?|buy[ -]?in|entry fee|budget)\s*[:=-]?\s*)?\$?\s*(\d+(?:,\d{3})*(?:\.\d{1,2})?)(?:\s*(?:total|flat|each|pp|per (?:team|entry|person|player)))?$/i;
+ const normalised=lines.map(line=>line.replace(amountLine,(_,amount)=>'$'+amount+' each')).join('\n');
+ const money=[...normalised.matchAll(/\$\s*(\d+(?:,\d{3})*(?:\.\d{1,2})?)(?!\d)/g)];
+ const labelled=money.filter(m=>/^(?:\s*(?:each\b|ea\b|pp\b|per\s+(?:player|person|punter|entry|team|member)\b|a\s+head\b|\/(?:team|person)\b))/i.test(normalised.slice(m.index+m[0].length))||/(?:stake|buy[ -]?in|entry fee|budget)\s*[:=-]?\s*$/i.test(normalised.slice(0,m.index)));
+ const standalone=money.filter(m=>{
+   const before=normalised.slice(0,m.index).split('\n').pop().trim();
+   const after=normalised.slice(m.index+m[0].length).split('\n')[0].trim();
+   return !/\b(?:prize|pool|pot|jackpot|payout|winner|winnings|win|return|total|bonus)\b/i.test(before+' '+after)
+ });
+ const values=[...new Set((labelled.length?labelled:standalone).map(m=>m[1].replaceAll(',','')))];
+ const list=[];
+ for(let i=0;i<lines.length;i++){
+  const m=lines[i].match(/^(?:players?|teams?|members?|punters?|participants?|groups?)\s*(?:[:=–—-]\s*(.*)|$)/i);
+  if(!m)continue;
+  if(m[1])list.push(m[1]);
+  else for(let j=i+1;j<lines.length;j++){
+   const v=lines[j].replace(/^(?:[-*•]|\d+[.)])\s*/,'');
+   if(!v||amountLine.test(v)||/[$:!?]|\b(?:rules?|winner|deadline|submit|stake|highest|lowest)\b/i.test(v))break;
+   list.push(v)
+  }
+ }
+ const unlabelled=lines.find(line=>/[,;|]|\s+(?:and|&)\s+/i.test(line)&&!amountLine.test(line)&&!/[!?:$]/.test(line)&&!/\b(?:rules?|highest|lowest|winner|submit|deadline)\b/i.test(line));
+ const simple=!list.length&&unlabelled;
+ if(simple)list.push(simple);
+ const first=lines[0];
+ const title=first===simple||amountLine.test(first)||/^(?:players?|teams?|members?|punters?|participants?|groups?)\s*(?:[:=–—-]|$)/i.test(first)?'':first;
+ const data={title:title.replace(/^(?:title|round title)\s*:\s*/i,''),bank:values.length===1?values[0]:'',names:list.flatMap(v=>v.split(/\s*[,;|]\s*|\s+(?:and|&)\s+/i)).map(v=>v.trim()).filter(Boolean).join(', ')};
+ for(const id in fields)if(!edits.has(id))$(id).value=data[id];
+ feedback()
+}
+$('parse').onclick=()=>populate(true);
+$('rules').oninput=e=>populate(e.inputType==='insertFromPaste'&&e.target.value.trim()===e.data?.trim());
+$('publish').onclick=()=>{const d={kind:$('kind').value,event:$('title').value.trim(),stake:cents($('bank').value),names:namesList(),format:$('kind').value==='Joker'?'individual':$('format').value,shares:teams()?parts():[],rules:$('rules').value.trim()};
+ if(new Set(d.names.map(n=>n.toLowerCase())).size!==d.names.length)return msg('List each member or team only once.');
+ if(state.rows.some(r=>r.kind===d.kind&&r.event.toLowerCase()===d.event.toLowerCase()))return msg('This round already exists. Choose another title.');
+ if(teams()&&$('publish').disabled)return msg('Check team shares.');
+ if(!d.event||!d.rules||!d.names.every(Boolean)||!(d.stake>0))return msg('Fill in all round details.');
+ run(async()=>{
+ const t=await call('publish',key,d);drafts.delete(d.kind);mode=d.kind;$('draft').hidden=true;$('compose').hidden=true;$('rules').value='';
+ await load();return d.event+' published. '+t
+ })};
+$('rotate').onclick=()=>change('organiser',key,'rotate','');
+$('remind').onclick=()=>{if(confirm('Send a reminder to all subscribers?'))change('remind',key)};
+function openForm(r){
+ selected=r;hashes=[];$('form').hidden=false;$('images').replaceChildren();$('entries').replaceChildren();$('files').value='';
+ $('pick').value=String(r.id);$('notes').textContent=r.rules||'';entry((r.stake/100).toFixed(2))
+}
+function entry(s='',g=''){
+ const div=el($('entries'),'div','','slip');
+ for(const [label,val] of [['Stake ($)',s],['Return incl. stake ($)',g]]){
+ const input=el(el(div,'label',label),'input','');input.inputMode='decimal';input.value=val;input.placeholder='0.00';input.oninput=reset}
+ const remove=el(div,'button','×');remove.setAttribute('aria-label','Remove bet');remove.onclick=()=>{div.remove();reset()};reset()
+}
+function reset(){$('verified').checked=false;update()}
+function update(){
+ if(!selected)return;
+ const items=[...$('entries').children].map(d=>({stake:cents(d.children[0].lastChild.value),gross:cents(d.children[1].lastChild.value)}));
+ const stake=items.reduce((a,x)=>a+x.stake,0),gross=items.reduce((a,x)=>a+x.gross,0);
+ $('total').textContent=stake!==selected.stake?'Stake must total '+dollars(selected.stake):isFinite(gross)?'Net '+dollars(gross-stake):'Enter $0 for a loss.';
+ $('save').disabled=busy||!$('verified').checked||stake!==selected.stake||!items.every(x=>x.stake>0&&x.gross>=0);
+ return items
+}
+$('add').onclick=()=>entry();$('verified').onchange=update;$('cancel').onclick=()=>{if(!busy&&canLeave()){openForm(selected);msg('')}};
+$('save').onclick=()=>{const items=update();if(!$('save').disabled)change('submitResult',selected.id,items,hashes)};
+function extract(text){
+ const bets=[];let bet;
+ for(const line of text.split(/\n/)){
+ const m=line.match(/^\s*(?:total\s+)?(stake|wager|bet amount|returns?|payout|paid out|winnings)\s*[:=-]?\s*(?:AUD|A)?\s*\$?\s*([\d,]+(?:\.\d{1,2})?)\s*$/i);
+ if(m){
+ const value=m[2].replaceAll(',','');
+ if(/stake|wager|amount/i.test(m[1])){bet=[value,''];bets.push(bet)}
+ else if(bet)bet[1]=value;
+ }else if(bet&&/^\s*lost\s*$/i.test(line))bet[1]='0';
+ }
+ return bets
+}
+async function recognise(file){
+ if(!window.Tesseract)await new Promise((ok,fail)=>{
+ const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+ script.integrity='sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F';script.crossOrigin='anonymous';
+ script.onload=ok;script.onerror=fail;document.head.append(script)});
+ worker ||= await Tesseract.createWorker('eng',1,{workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.0',langPath:'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng@1.0.0/4.0.0_best_int'});
+ return (await worker.recognize(file)).data.text
+}
+$('files').onchange=()=>{
+ const files=[...$('files').files];$('files').value='';
+ run(async()=>{
+ reset();let warnings=[];
+ for(const file of files){
+ if(hashes.length>=20||file.size>12*1024*1024||!/^image\/(png|jpeg|webp)$/.test(file.type)){warnings.push('Use up to 20 PNG, JPEG or WebP files under 12 MB each.');continue}
+ const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer())),n=>n.toString(16).padStart(2,'0')).join('');
+ if(hashes.includes(hash)){warnings.push('Duplicate image skipped.');continue}
+ msg('Reading '+file.name+'…');const card=el($('images'),'details','');el(card,'summary',file.name);
+ const img=el(card,'img','');img.src=URL.createObjectURL(file);img.onload=()=>URL.revokeObjectURL(img.src);
+ let t='';try{t=await recognise(file)}catch{warnings.push('Could not read image. Enter amounts manually.')}
+ el(card,'pre',t);
+ if(/pending|unsettled|potential return|possible payout|in.play|open bet/i.test(t)){warnings.push('Possible pending bet skipped. Check the image.');card.open=true;continue}
+ hashes.push(hash);
+ const bets=extract(t);
+ if(!bets.length){warnings.push('No stake recognised. Enter manually.');card.open=true;continue}
+ if($('entries').children.length===1&&!$('entries').querySelectorAll('input')[1].value&&cents($('entries').querySelector('input').value)===selected.stake)$('entries').replaceChildren();
+ for(const [s,g] of bets)entry(s,g)
+ }
+ reset();return warnings.join(' ')||'Check the extracted amounts against each image.'
+ })
+};
+const manage=document.getElementById('manage');
+function showPanel(admin,fromCard=false){
+ $('heading').textContent=admin?'Manage rounds':'Submit result';
+ $('admin').hidden=!admin;$('member').hidden=admin;if(!busy)msg('');
+ if(!dialog.open){if(typeof dialog.showModal==='function')dialog.showModal();else dialog.setAttribute('open','')}dialog.scrollTop=0;
+ if(!fromCard&&!busy&&(admin||!dirty())&&(!preview||state?.year!=='PC 5'))run(()=>load());
+}
+document.getElementById('openResults').onclick=()=>showPanel(false);
+manage.onclick=()=>{showPanel(true);if(!preview&&!busy)run(async()=>{await loadWeekly();return ''});else if(preview)loadWeekly()};
+function weeklyOptions(next){
+ const names=$('weeklyOrder').value.split(/\r?\n/).map(n=>n.trim()).filter(Boolean);
+ $('weeklyNext').replaceChildren(...names.map(n=>new Option(n,n,false,n===next)));
+}
+async function loadWeekly(){
+ const c=preview?{enabled:false,order:state.members||['Leo','Roo'],next:'Leo',hour:8}:await call('weeklySettings',key);
+ $('weeklyEnabled').checked=c.enabled;$('weeklyOrder').value=c.order.join('\n');weeklyOptions(c.next);$('weeklyHour').value=c.hour;
+ $('weeklyStatus').textContent=c.enabled?'Enabled · Monday, Sydney time':'Paused';
+}
+$('weeklyOrder').oninput=()=>weeklyOptions($('weeklyNext').value);
+$('saveWeekly').onclick=()=>run(async()=>{
+ const c={enabled:$('weeklyEnabled').checked,order:$('weeklyOrder').value.split(/\r?\n/).map(n=>n.trim()).filter(Boolean),next:$('weeklyNext').value,hour:Number($('weeklyHour').value),timezone:'Australia/Sydney'};
+ const t=preview?'Preview only':await call('saveWeekly',key,c);$('weeklyStatus').textContent=t;return t
+});
+const drafts=new Map();
+for(const type of ['Joker','Quaddie'])$('new'+type).onclick=()=>{
+ const prev=$('kind').value;
+ if(!$('compose').hidden)drafts.set(prev,{format:$('format').value,shares:parts(),text:$('rules').value,overrides:[...edits].map(id=>[id,$(id).value])});
+ const savedDraft=drafts.get(type);$('format').value=savedDraft?.format||'one';
+ $('rules').value=savedDraft?.text||'';msg('');
+ $('kind').value=type;$('creating').textContent='Create '+type+' round';
+ $('compose').hidden=false;$('draft').hidden=true;
+ $('rules').placeholder=type==='Joker'?'Joker 12\n$25 each\nPlayers: Leo, Roo':'Saturday Quaddie\n$50 each\nTeams: North, South';
+ populate(true);
+ for(const [id,val] of savedDraft?.overrides||[]){$(id).value=val;edits.add(id)}
+ feedback();
+ if(savedDraft?.shares.length&&teams()){$('shares').querySelectorAll('input').forEach((x,i)=>{if(Number.isFinite(savedDraft.shares[i]))x.value=(savedDraft.shares[i]/100).toFixed(2)});balance()}
+ $('rules').focus()
+};
+
+if(preview){$('demo').hidden=false;key='demo';manage.hidden=false;run(()=>load())}
+else google.script.url.getLocation(loc=>run(async()=>{
+ const secret=new URLSearchParams(loc.hash).get('ceo');
+ if(await call('canManage',secret)){key=secret||'';manage.hidden=false}
+ await load()
+}));
+</script></html>

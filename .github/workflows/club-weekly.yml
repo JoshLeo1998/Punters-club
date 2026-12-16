@@ -1,0 +1,23 @@
+name: Monday rotation
+on:
+  schedule:
+    - cron: '15 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: club-weekly
+  cancel-in-progress: false
+jobs:
+  rotate:
+    runs-on: ubuntu-latest
+    environment: club-staging
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - working-directory: club-results
+        env:
+          CLUB_STAGING: ${{ secrets.CLUB_STAGING }}
+        run: python3 weekly-cron.py
