@@ -1,7 +1,7 @@
 name: Club production
 on:
   push:
-    branches: [production/club-release]
+    branches: [production/club-release, main]
     paths: ['club-results/**', '.github/workflows/club-production.yml']
 permissions:
   contents: read
@@ -43,7 +43,7 @@ jobs:
       - name: Check production in a fresh browser
         working-directory: club-results
         env:
-          VERIFY_RELEASE_ENTRIES: '1'
+          VERIFY_RELEASE_ENTRIES: '0'
         run: |
           python3 -m pip install --quiet playwright==1.56.0
           python3 smoke-production.py

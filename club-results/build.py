@@ -43,11 +43,12 @@ live=live.replace('jokers=parseJokers(g);', """jokers=parseJokers(g);
    if(e.kind==='Quaddie')mini.push({game:e.event+' · '+e.name,winner:e.net===null?'Pending':e.name,profit:e.net===null?null:e.net/100});
    else{
     if(!extraJokers.has(e.event))extraJokers.set(e.event,{label:e.event,cols:['Stake','Profit','Net'],rows:[],ord:1000});
-    extraJokers.get(e.event).rows.push({name:e.name,vals:[-e.stake/100,e.gross===null?null:e.gross/100,e.net===null?null:e.net/100]});
+    extraJokers.get(e.event).rows.push({name:e.name,pending:e.net===null,vals:[-e.stake/100,e.gross===null?null:e.gross/100,e.net===null?null:e.net/100]});
    }
   }
   jokers.push(...extraJokers.values());""")
 
+live=live.replace('for(let i=rw.vals.length-1;i>=0;i--)', 'if(!rw.pending)for(let i=rw.vals.length-1;i>=0;i--)')
 live=live.replace("preview=typeof google==='undefined'", 'preview=false')
 Path('Code.gs').write_text(read('Server.js')+'\nconst PAGE='+json.dumps(live)+';\n')
 demo=version(read('snapshot.json').strip().replace('<',r'\u003c')).replace('status.textContent="Updated "+new Date().toLocaleString(undefined,{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"});','status.textContent="Preview · 16 Dec 2026";')
