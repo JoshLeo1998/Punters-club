@@ -30,3 +30,13 @@ To disable automation, delete CLUB_STAGING in the club-staging environment and r
 ## Remaining release work
 
 This workflow deploys staging only. Verify owner identification in the live private test web app, special-round accounting, phone browsers and the final production connection before release.
+
+## Production release
+
+The production/club-release branch publishes a separate production version and deployment in the same authorised Apps Script project. Staging remains pinned to its own version. The release job restores the staging editor after it finishes. A shared GitHub concurrency group serializes release jobs.
+
+Production settings, organiser keys, rotation state and screenshot hashes use a prefix containing the production spreadsheet ID. Staging retains its original settings. Production code uses the live spreadsheet and the Club events and Club totals tables. Joker results affect named members and the club. Quaddie results affect only the club.
+
+The production API preserves the authorised project's manifest scopes, selects anonymous member access and uses owner execution. The job prints the production URL and version. The existing GitHub Pages homepage redirects to this URL after deployment is verified. Deleting the redirect restores the prior homepage using its saved commit.
+
+The Monday rotation workflow runs hourly at 15 minutes past the hour. It signs a request to the production deployment. The app checks Sydney Monday and the saved hour, and creates one member's week at most once on a date. GitHub may delay scheduled jobs. The owner enables rotation and confirms the order and next member in Manage rounds. Existing pending entries remain open.

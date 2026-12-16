@@ -28,7 +28,26 @@ start=base.index('  let text=null, lastErr')
 end=base.index('    status.textContent="Updated',start)
 def version(source):
  return base[:start]+'  try{\n    render('+source+');\n'+base[end:]
-live=version('await new Promise((ok,fail)=>google.script.run.withSuccessHandler(ok).withFailureHandler(fail).dashboardGrid())')
+live=version('await fetchDashboard()')
+live=live.replace('load();\n</script>',"""async function fetchDashboard(){
+ const result=await new Promise((ok,fail)=>google.script.run.withSuccessHandler(ok).withFailureHandler(fail).dashboardData());
+ const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ newRoundResults=result.events.map(e=>({...e,event:esc(e.event),name:esc(e.name)}));return result.grid;
+}
+load();
+</script>""")
+live=live.replace('let chart=null, betsCache=[];', 'let chart=null, betsCache=[],newRoundResults=[];')
+live=live.replace('jokers=parseJokers(g);', """jokers=parseJokers(g);
+  const extraJokers=new Map();
+  for(const e of newRoundResults){
+   if(e.kind==='Quaddie')mini.push({game:e.event+' · '+e.name,winner:e.net===null?'Pending':e.name,profit:e.net===null?null:e.net/100});
+   else{
+    if(!extraJokers.has(e.event))extraJokers.set(e.event,{label:e.event,cols:['Stake','Profit','Net'],rows:[],ord:1000});
+    extraJokers.get(e.event).rows.push({name:e.name,vals:[-e.stake/100,e.gross===null?null:e.gross/100,e.net===null?null:e.net/100]});
+   }
+  }
+  jokers.push(...extraJokers.values());""")
+
 live=live.replace("preview=typeof google==='undefined'", 'preview=false')
 Path('Code.gs').write_text(read('Server.js')+'\nconst PAGE='+json.dumps(live)+';\n')
 demo=version(read('snapshot.json').strip().replace('<',r'\u003c')).replace('status.textContent="Updated "+new Date().toLocaleString(undefined,{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"});','status.textContent="Preview · 16 Dec 2026";')

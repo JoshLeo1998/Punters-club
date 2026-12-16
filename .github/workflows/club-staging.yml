@@ -21,6 +21,8 @@ jobs:
           python3 build.py
           node checks.js
           node verify-owner.cjs
+          node test-accounting.cjs
+          node test-weekly.cjs
           python3 test_deploy.py
           git diff --exit-code --quiet -- Code.gs Portal.html
   deploy:
