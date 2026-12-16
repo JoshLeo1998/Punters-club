@@ -21,6 +21,9 @@ def deploy(api, deployment, source):
     version=old['deploymentConfig']['versionNumber']
     apps=[e['webApp'] for e in old['entryPoints'] if 'webApp' in e]
     require(len(apps)==1 and private(apps[0]['entryPointConfig']), 'Expected a private staging web app.')
+    url=apps[0].get('url','')
+    if re.fullmatch(r'https://script\.google\.com/macros/s/[A-Za-z0-9_-]+/exec',url):
+        print('Private staging URL: '+url,flush=True)
     current=files(api('/content'))
     require(current==files(api('/content?versionNumber='+str(version))), 'Unpublished editor changes. Review before deploying.')
     require([(f['name'], f['type']) for f in current]==[('Code','SERVER_JS'),('appsscript','JSON')], 'Unexpected project files.')
