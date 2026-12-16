@@ -1,0 +1,30 @@
+/* Preserve host colours and give touch controls a comfortable hit area. */
+:host { overflow-wrap:anywhere }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible {
+  outline:2px solid var(--accent);
+  outline-offset:2px;
+}
+#kind { display:block; margin:8px 0 12px; width:100% }
+#draft label, #hint { display:block }
+#parse { margin:6px 0 }
+#publish { width:100% }
+#admin > .row button { flex:1 1 120px }
+#managed .line { gap:6px }
+#managed .line span { flex:1 1 110px }
+#notes, #msg, #images summary, #managed .line span { overflow-wrap:anywhere }
+.slip { grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; align-items:end }
+.slip:only-child { grid-template-columns:repeat(2,minmax(0,1fr)) }
+.slip button { margin-bottom:12px }
+#form label:has(#verified) { display:flex; gap:9px; align-items:center; min-height:44px; cursor:pointer }
+#form input#verified { width:19px; height:19px; flex:none; padding:0 }
+#pick { color:var(--text); text-overflow:ellipsis }
+@media (pointer:coarse), (max-width:600px) {
+  button, #tabs button, select, input:not([type=checkbox]) { min-height:44px; min-width:44px }
+  summary { padding:12px 0 }
+  #pick, #draft input, textarea, select { font-size:16px }
+  #admin { padding:10px }
+  #compose, #managed + details { padding:12px }
+  #compose p { font-size:14px }
+  #remind, #rotate { width:100%; margin-top:8px }
+  #msg:not(:empty) { max-height:25dvh; overflow:auto }
+}
