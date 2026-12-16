@@ -250,14 +250,33 @@ function canManage(key){
   try { admin_(key); return true; } catch (e) { return false; }
 }
 
+function sheetRotation_(){
+ const s=book_().getSheetByName(active_());
+ const raw=list_(s,3,2,6);
+ let last=-1;
+ raw.forEach((a,i)=>{if(String(a[1]||'').trim()&&typeof a[3]==='number')last=i});
+ if(last<0)return null;
+ const current=String(raw[last][1]).trim(),order=[current];
+ for(const a of raw.slice(last+1)){
+  const n=String(a[1]||'').trim();
+  if(!n)break;
+  if(n.toLowerCase()===current.toLowerCase()){
+   if(order.length<2)return null;
+   return {enabled:MODE==='production',order,next:order[1],hour:8,timezone:'Australia/Sydney',source:'Spreadsheet'};
+  }
+  if(order.some(x=>x.toLowerCase()===n.toLowerCase())||typeof a[3]==='number')return null;
+  order.push(n);
+ }
+ return null;
+}
 function weeklySettings(key){
  admin_(key);
  const p=props_(),roster=members_();
- return JSON.parse(p.getProperty('weekly')||JSON.stringify({enabled:false,order:roster,next:roster[0]||'',hour:8,timezone:'Australia/Sydney'}));
+ return JSON.parse(p.getProperty('weekly')||'null')||sheetRotation_()||{enabled:false,order:roster,next:roster[0]||'',hour:8,timezone:'Australia/Sydney'};
 }
 function saveWeekly(key,c){
  admin_(key);
- const roster=members_(),names=Array.isArray(c.order)?c.order:[];
+ const roster=[...new Set([...members_(),...(sheetRotation_()?.order||[]),...(JSON.parse(props_().getProperty('weekly')||'null')?.order||[])])],names=Array.isArray(c.order)?c.order:[];
  if(typeof c.enabled!=='boolean'||!Number.isInteger(c.hour)||c.hour<0||c.hour>23||
     c.timezone!=='Australia/Sydney'||!names.length||new Set(names).size!==names.length||
     !names.every(n=>roster.includes(n))||!names.includes(c.next))throw Error('Check the order, next member and Monday hour.');
@@ -268,38 +287,40 @@ function saveWeekly(key,c){
 }
 function nextAssignedWeek_(settings,key){
  assertSchema_();
- const b=book_(),s=b.getSheetByName(active_()),rows=records_(b,active_()).filter(r=>r.kind==='Weekly');
- if(props_().getProperty('weeklyDone')===key)return 'already opened';
- const name=settings.next;
- if(!settings.order.includes(name))throw Error('Check next member.');
- const week=1+Math.max(0,...rows.map(r=>+r.event.split(' ')[1]));
- const row=1+Math.max(2,...rows.map(r=>r.row));
- if(active_()==='PC 5'&&row>130)throw Error('Start a new season before extending ranking ranges.');
- const dest=s.getRange(row,2,1,6),old=dest.getValues()[0];
- if((old[0]!==''&&+old[0]!==week)||old.slice(1).some(v=>v!==''))throw Error('Check future weekly row.');
- const bank=Number(props_().getProperty('bank')||100);
- if(!Number.isFinite(bank)||bank<=0||cash_(bank)!==bank*100)throw Error('Check bank amount.');
- // Check for a prior attempt whose sheet write succeeded before settings were saved.
- const pending=JSON.parse(props_().getProperty('weeklyPending')||'null');
- const recovery=pending?.key===key?pending:{key,row,week,name,bank};
- if(pending?.key===key){
-  const present=s.getRange(pending.row,2,1,4).getValues()[0];
-  if(present[0]===pending.week&&present[1]===pending.name&&present[2]===pending.bank&&present[3]===-pending.bank){
-   // Complete settings after an earlier successful sheet write.
-  }else if(present.slice(1).some(v=>v!==''))throw Error('Check partially created weekly entry.');
-  else s.getRange(pending.row,2,1,6).setValues([[pending.week,pending.name,pending.bank,-pending.bank,'','']]);
- }else{
-  props_().setProperty('weeklyPending',JSON.stringify(recovery));
-  dest.setValues([[week,name,bank,-bank,'','']]);
+ const p=props_(),s=book_().getSheetByName(active_());
+ if(p.getProperty('weeklyDone')===key)return 'already opened';
+ const pending=JSON.parse(p.getProperty('weeklyPending')||'null');
+ let job=pending?.key===key?pending:null;
+ if(!job){
+  const rows=records_(book_(),active_()).filter(r=>r.kind==='Weekly');
+  const row=1+Math.max(2,...rows.map(r=>r.row)),week=1+Math.max(0,...rows.map(r=>+r.event.split(' ')[1]));
+  if(active_()==='PC 5'&&row>130)throw Error('Start a new season before extending ranking ranges.');
+  const old=s.getRange(row,2,1,6).getValues()[0];
+  if(old.slice(2).some(v=>v!==''))throw Error('Check future weekly amounts.');
+  const planned=String(old[1]||'').trim(),name=planned||settings.next;
+  if(!settings.order.includes(name))throw Error('Check planned member against the turn order.');
+  const bank=Number(p.getProperty('bank')||100);
+  if(!Number.isFinite(bank)||bank<=0||cash_(bank)!==bank*100)throw Error('Check bank amount.');
+  job={key,row,week,name,bank};
+  p.setProperty('weeklyPending',JSON.stringify(job));
+ }
+ const dest=s.getRange(job.row,2,1,6),old=dest.getValues()[0];
+ const written=+old[0]===job.week&&old[1]===job.name&&old[2]===job.bank&&old[3]===-job.bank;
+ if(!written){
+  if(old.slice(2).some(v=>v!=='')||(old[1]&&String(old[1]).trim()!==job.name))throw Error('Check partially created weekly entry.');
+  dest.setValues([[job.week,job.name,job.bank,-job.bank,'','']]);
  }
  SpreadsheetApp.flush();
- const updated={...settings,next:settings.order[(settings.order.indexOf(recovery.name)+1)%settings.order.length]};
- props_().setProperties({weekly:JSON.stringify(updated),weeklyDone:key});
+ const updated={...settings,next:settings.order[(settings.order.indexOf(job.name)+1)%settings.order.length]};
+ p.setProperties({weekly:JSON.stringify(updated),weeklyDone:key});
  return 'opened';
 }
 function weeklyTick_(now){
  return locked_(()=>{
-  const p=props_(),settings=JSON.parse(p.getProperty('weekly')||'null');
+  const p=props_();
+  let settings=JSON.parse(p.getProperty('weekly')||'null');
+  if(!settings){settings=sheetRotation_();if(settings)p.setProperty('weekly',JSON.stringify(settings))}
+
   if(!settings?.enabled)return 'paused';
   const local=Utilities.formatDate(now,'Australia/Sydney','yyyy-MM-dd|u|H').split('|');
   if(local[1]!=='1'||Number(local[2])<settings.hour)return 'not due';
@@ -315,6 +336,8 @@ function doPost(e){
   const bytes=Utilities.computeHmacSha256Signature(String(d.timestamp)+'|weekly',SCHEDULER_KEY);
   const expected=bytes.map(n=>(n&255).toString(16).padStart(2,'0')).join('');
   if(d.signature!==expected)throw Error();
-  return output({ok:true,result:weeklyTick_(new Date(now))});
+  const result=weeklyTick_(new Date(now));
+  const settings=JSON.parse(props_().getProperty('weekly')||'null');
+  return output({ok:true,result,rotation:settings?{enabled:settings.enabled,next:settings.next,timezone:settings.timezone}:null});
  }catch(err){return output({ok:false,error:'Scheduler request rejected or settings need attention.'})}
 }

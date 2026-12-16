@@ -12,3 +12,5 @@ Production workflow validation includes server, owner access, accounting and wee
 To roll back, point the production deployment to its previous Apps Script version using Manage deployments, and restore the previous homepage from commit fab2324ca6f869b2a7b64d64bc645dda1ec65716. A spreadsheet backup was created before release.
 
 Push notifications remain disabled. Physical iPhone and Android testing still relies on the user's device checks.
+
+The weekly rotation now reads a complete cycle from the named future rows in PC 5. With Leo funded for week 37, the entered cycle is Leo, Declan, Roo, Bailey, Brady, Joel, Smithy, then Leo again. This complete cycle enables the default Sydney Monday schedule without asking the owner to re-enter it. Each opening uses the next planned row and replaces legacy paired week numbers with the next sequential week number. Existing funded results and stakes are retained. Previously saved explicit schedule settings continue to take precedence.

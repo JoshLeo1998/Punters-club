@@ -818,7 +818,7 @@ function weeklyOptions(next){
 async function loadWeekly(){
  const c=preview?{enabled:false,order:state.members||['Leo','Roo'],next:'Leo',hour:8}:await call('weeklySettings',key);
  $('weeklyEnabled').checked=c.enabled;$('weeklyOrder').value=c.order.join('\n');weeklyOptions(c.next);$('weeklyHour').value=c.hour;
- $('weeklyStatus').textContent=c.enabled?'Enabled · Monday, Sydney time':'Paused';
+ $('weeklyStatus').textContent=(c.enabled?'Enabled · Monday, Sydney time':'Paused')+(c.source==='Spreadsheet'?' · Turn order from spreadsheet':'');
 }
 $('weeklyOrder').oninput=()=>weeklyOptions($('weeklyNext').value);
 $('saveWeekly').onclick=()=>run(async()=>{

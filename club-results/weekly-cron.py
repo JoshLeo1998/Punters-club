@@ -22,6 +22,8 @@ def main():
  with urlopen(req,timeout=60) as r:result=json.load(r)
  if not result.get('ok'):raise ValueError()
  print('Weekly rotation:',result['result'])
+ if result.get('rotation'):
+  status=result['rotation'];print('Enabled:',status['enabled'],'Next:',status['next'],'Timezone:',status['timezone'])
 if __name__=='__main__':
  try:main()
  except Exception as e:sys.exit('Weekly rotation needs attention. '+type(e).__name__)
