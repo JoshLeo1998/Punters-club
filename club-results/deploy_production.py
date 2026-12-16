@@ -1,5 +1,5 @@
 """Publish a separate version in the already-authorised Google project."""
-import json,os,re,sys,hashlib
+import json,os,re,sys,hashlib,time
 from pathlib import Path
 from urllib.request import Request,urlopen
 from urllib.parse import urlencode
@@ -33,10 +33,16 @@ def release(api,source,revision):
         require(files(api('/content?versionNumber='+str(version)))==newfiles,'Version mismatch.')
         config={'versionNumber':version,'manifestFileName':'appsscript','description':'Soldiers production '+revision[:12]}
         if prod:
+            config=dict(prod[0]['deploymentConfig'],**config)
             deployment=api('/deployments/'+prod[0]['deploymentId'],'PUT',{'deploymentConfig':config})
         else:
             deployment=api('/deployments','POST',config)
         verified=api('/deployments/'+deployment['deploymentId'])
+        for attempt in range(5):
+            if verified['deploymentConfig']['versionNumber']==version:break
+            time.sleep(2)
+            verified=api('/deployments/'+deployment['deploymentId'])
+        print('Requested production version',version,'Read version',verified['deploymentConfig']['versionNumber'],flush=True)
         require(verified['deploymentConfig']['versionNumber']==version,'Deployment mismatch.')
         apps=[e['webApp'] for e in verified['entryPoints'] if 'webApp' in e]
         require(len(apps)==1 and apps[0]['entryPointConfig']==manifest['webapp'],'Access mismatch.')
